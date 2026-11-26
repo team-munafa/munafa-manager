@@ -220,7 +220,7 @@ const firebaseConfig = {
   appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
 };
 /* ===== EDIT: settings ===== */
-const APP_VER = '1.1';
+const APP_VER = '1.2';
 const BOOK = 'main';                    // book id (more books later)
 const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
 const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
@@ -314,12 +314,16 @@ function cardStatus(a){
   let bill = mkD(t.getFullYear(), t.getMonth(), bd); if (bill > t) bill = mkD(t.getFullYear(), t.getMonth() - 1, bd);
   const due = dd > bd ? mkD(bill.getFullYear(), bill.getMonth(), dd) : mkD(bill.getFullYear(), bill.getMonth() + 1, dd);
   const billS = isoD(bill), dueS = isoD(due);
-  const stmt = Math.max(0, -r2(balances(billS).get(a.id) || 0));        // amount billed on statement
+  // Opening balance is treated as UNBILLED until the first bill date after the card was added in the app
+  const startS = a.createdAt ? isoD(new Date(a.createdAt)) : '';
+  const bB = balances(billS).get(a.id) || 0;
+  const stmt = Math.max(0, -r2(billS < startS ? bB - opn(a) : bB));   // amount billed on statement
   let paid = 0; for (const e of ents()) if (e.date > billS && dc(e).dr === a.id) paid += e.amount; // payments/credits after bill
   const now = -r2(balances().get(a.id) || 0);
   const pending = r2(Math.max(0, stmt - paid));
   const days = Math.round((due - t) / 864e5);
-  return { billS, dueS, stmt, pending, unbilled: r2(Math.max(0, now - pending)), days };
+  const nb = mkD(bill.getFullYear(), bill.getMonth() + 1, bd), nd = dd > bd ? mkD(nb.getFullYear(), nb.getMonth(), dd) : mkD(nb.getFullYear(), nb.getMonth() + 1, dd);
+  return { billS, dueS, stmt, pending, unbilled: r2(Math.max(0, now - pending)), days, nextBillS:isoD(nb), nextDueS:isoD(nd) };
 }
 const dueTxt = s => s.pending <= 0 ? '✅ Bill paid' : s.days < 0 ? `🔴 Overdue by ${-s.days} day${s.days === -1 ? '' : 's'}` : s.days === 0 ? '🔴 Due TODAY' : `${s.days <= 3 ? '🔴' : s.days <= 7 ? '🟡' : '🟢'} ${s.days} day${s.days === 1 ? '' : 's'} left`;
 const drcrS = b => fmt(Math.abs(b)) + (r2(b) >= 0 ? ' Dr' : ' Cr');
@@ -536,7 +540,7 @@ function vAccount(){
   const isP = PARTY.includes(a.type);
   $('#main').innerHTML = `<div class="card"><div class="acchead">
     <div><div class="mut small">${T1[a.type]}${a.phone ? ' · ' + esc(a.phone) : ''}</div><div class="big ${x.c}">${x.t}</div>
-      ${(cs => cs ? `<div class="small" style="margin-top:4px">Last bill ${dmy(cs.billS)}: ₹${fmt(cs.stmt)} · Due ${dmy(cs.dueS)} · <b>Pending ₹${fmt(cs.pending)}</b> · ${dueTxt(cs)}<br><span class="mut">Unbilled (next bill): ₹${fmt(cs.unbilled)}</span></div>`
+      ${(cs => cs ? `<div class="small" style="margin-top:4px">${cs.stmt > 0 ? `Last bill ${dmy(cs.billS)}: ₹${fmt(cs.stmt)} · Due ${dmy(cs.dueS)} · <b>Pending ₹${fmt(cs.pending)}</b> · ${dueTxt(cs)}<br>` : ''}<span class="mut">Next bill ${dmy(cs.nextBillS)} (due ${dmy(cs.nextDueS)}) · Unbilled so far: ₹${fmt(cs.unbilled)}</span></div>`
         : a.type === 'CARD' ? `<div class="small mut" style="margin-top:4px">Tip: add bill date &amp; due date in Masters → Edit for payment reminders</div>` : '')(cardStatus(a))}</div>
     <div class="btns">
       ${isP ? `<button class="btn sm" data-act="pcol">＋ Received</button><button class="btn sm red" data-act="ppay">− Paid / Given</button>`
