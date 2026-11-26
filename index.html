@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Munafa Manager</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--p:#0f766e;--pd:#115e59;--pl:#ccfbf1;--bg:#f3f5f7;--card:#fff;--tx:#1f2937;--mut:#6b7280;--red:#b91c1c;--grn:#15803d;--blu:#1d4ed8;--bd:#e5e7eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:#fff;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:transparent}
+.hide{display:none!important}
+.btn{background:var(--p);color:#fff;padding:11px 16px;border-radius:10px;font-weight:600}
+.btn.sec{background:#fff;color:var(--p);border:1px solid var(--p)}
+.btn.red{background:var(--red)}
+.btn.sm{padding:7px 11px;font-size:13px}
+.link{color:var(--blu)}
+.mut{color:var(--mut)}
+.small{font-size:12.5px}
+.in{color:var(--grn)}.out{color:var(--red)}
+/* Full screens */
+.screen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:12px;background:linear-gradient(160deg,#0f766e,#115e59);color:#fff}
+.screen .box{background:#fff;color:var(--tx);border-radius:18px;padding:22px;width:100%;max-width:380px;text-align:left;display:flex;flex-direction:column;gap:12px}
+.logo{width:76px;height:76px;border-radius:20px;background:#fff;color:var(--p);font-size:44px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.screen h1{margin:4px 0 0;font-size:26px}
+.err{color:#fecaca;min-height:20px}
+.box .err{color:var(--red)}
+.dots{display:flex;gap:14px;justify-content:center;margin:10px 0}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+.dots i.f{background:#fff}
+.pinpad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;justify-content:center}
+.pinpad button{height:64px;border-radius:50%;background:rgba(255,255,255,.15);font-size:26px;color:#fff}
+.pinpad button:active{background:rgba(255,255,255,.35)}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+/* App shell */
+header.top{position:sticky;top:0;z-index:20;background:var(--p);color:#fff;display:flex;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top))}
+header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.2)}
+.pill.off{background:#f59e0b}
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;font-size:20px;color:var(--mut)}
+#nav button span{font-size:11px;margin-top:2px}
+#nav button.on{color:var(--p);font-weight:600}
+main{padding:12px 12px 150px;max-width:1300px;margin:0 auto}
+.fab{position:fixed;right:16px;bottom:78px;z-index:15;background:var(--p);color:#fff;border-radius:30px;padding:14px 20px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{margin:0 0 8px;font-size:14px;color:var(--mut);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.4px}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.stat b{display:block;font-size:19px;margin-top:4px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid var(--bd)}
+.row:last-child{border-bottom:0}
+.row.cl{cursor:pointer}.row.cl:hover{background:#f9fafb}
+.row .nm{font-weight:600}
+.r{text-align:right;white-space:nowrap}
+.ent .tp{font-size:12px;font-weight:700;letter-spacing:.3px}
+.ent .amt{font-size:18px;font-weight:600}
+.dh{font-size:12px;color:var(--mut);font-weight:700;padding:10px 2px 2px;text-transform:uppercase}
+.acchead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.acchead .big{font-size:24px;font-weight:700}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:none}
+.tabs button{white-space:nowrap;padding:8px 13px;border-radius:20px;background:#fff;border:1px solid var(--bd);font-size:13.5px}
+.tabs button.on{background:var(--p);color:#fff;border-color:var(--p)}
+.empty{text-align:center;color:var(--mut);padding:24px 10px}
+.frm{display:flex;flex-direction:column;gap:10px}
+.frm label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* Entry sheet */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fbe9e7;border-top:3px solid var(--red);border-radius:16px 16px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);max-height:94vh;overflow:auto}
+.sheet.tin{background:#e8f5e9;border-color:var(--grn)}.sheet.ttr{background:#e8eefc;border-color:var(--blu)}
+.sh-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px}
+.sh-box{background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--bd)}
+.sh-box>*{border:0;border-bottom:1px solid var(--bd);border-radius:0}
+.sh-box>*:last-child{border-bottom:0}
+.sh-dt{display:flex}.sh-dt input{border:0;border-radius:0}.sh-dt input+input{border-left:1px solid var(--bd);max-width:130px}
+.sh-ac{display:flex;align-items:center;gap:6px;padding:12px;font-size:17px;flex-wrap:wrap}
+.sh-ac button{color:var(--blu);font-weight:600;padding:0}
+.sh-amt{display:flex}
+.sh-amt input{border:0;border-radius:0;font-size:26px;text-align:right;flex:1;min-width:0}
+.save{background:var(--red);color:#fff;font-weight:700;padding:0 18px;white-space:nowrap;font-size:15px}
+.tin .save{background:var(--grn)}.ttr .save{background:var(--blu)}
+.etabs{display:flex;overflow-x:auto;gap:2px;margin:8px 0;scrollbar-width:none}
+.etabs button{padding:9px 10px;font-weight:600;font-size:14px;color:var(--mut);white-space:nowrap}
+.etabs button.on{color:var(--red);border-bottom:3px solid var(--red)}
+.tin .etabs button.on{color:var(--grn);border-color:var(--grn)}.ttr .etabs button.on{color:var(--blu);border-color:var(--blu)}
+.kp{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--bd);border-radius:10px;overflow:hidden}
+.kp button{background:#fff;height:54px;font-size:22px}
+.kp button:active{background:#e5e7eb}
+.kp .ok{background:var(--p);color:#fff}
+/* Modal */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.modal{background:#fff;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+.modal h2{margin:0 0 12px;font-size:18px;display:flex;justify-content:space-between}
+.plist{max-height:52vh;overflow:auto;margin:8px 0}
+.plist button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--bd)}
+.plist button:hover{background:#f3f4f6}
+.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:90;font-size:14px;max-width:90vw}
+/* Reports */
+.pbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.pbar select,.pbar input{width:auto;padding:8px}
+.tblw{overflow:auto;max-height:65vh}
+table.rep{border-collapse:collapse;width:100%;font-size:13.5px}
+table.rep th{background:var(--p);color:#fff;position:sticky;top:0;padding:8px;text-align:left;white-space:nowrap}
+table.rep td{padding:7px 8px;border-bottom:1px solid var(--bd)}
+table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
+table.rep tfoot td{font-weight:700;background:#f3f4f6}
+table.rep tr.cl{cursor:pointer}table.rep tr.cl:hover{background:#f0fdfa}
+.chartbox{position:relative;height:280px}
+/* Laptop */
+@media(min-width:900px){
+ #nav{top:0;bottom:0;right:auto;width:84px;flex-direction:column;border-top:0;border-right:1px solid var(--bd);padding-top:70px}
+ #nav button{flex:0;padding:14px 0}
+ header.top,main{margin-left:84px}
+ header.top{padding-left:20px}
+ main{padding:18px 20px 40px}
+ .fab{bottom:24px;right:24px}
+ .grid4{grid-template-columns:repeat(5,1fr)}
+ .homecols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+ .sheet{left:auto;right:20px;bottom:20px;width:430px;border-radius:16px;border:0;border-top:4px solid var(--red)}
+ .ov{align-items:center}.modal{border-radius:16px}
+ .toast{bottom:40px}
+}
+</style>
+</head>
+<body>
+
+<div id="boot" class="screen"><div class="logo">₹</div><p>Loading Munafa Manager…</p></div>
+
+<div id="login" class="screen hide">
+  <div class="logo">₹</div>
+  <h1>Munafa Manager</h1>
+  <p>Your income, expense &amp; accounts — on phone and laptop.</p>
+  <button id="btnLogin" class="btn sec" style="background:#fff;padding:13px 22px">🔐 Sign in with Google</button>
+  <p id="loginErr" class="err"></p>
+</div>
+
+<div id="setup" class="screen hide">
+  <div class="logo">₹</div>
+  <form id="sForm" class="box">
+    <h2 id="sTitle" style="margin:0">Welcome! Set up your account</h2>
+    <label>Your name (shown on reports)<input id="sName" required maxlength="60"></label>
+    <label>Create PIN (4–6 digits)<input id="sPin" type="password" inputmode="numeric" maxlength="6" required></label>
+    <label>Confirm PIN<input id="sPin2" type="password" inputmode="numeric" maxlength="6" required></label>
+    <button class="btn" type="submit">Start</button>
+    <div id="sErr" class="err"></div>
+  </form>
+</div>
+
+<div id="lock" class="screen hide">
+  <div class="logo">₹</div>
+  <div id="lockHi" style="font-size:18px"></div>
+  <div>Enter your PIN</div>
+  <div id="dots" class="dots"></div>
+  <div id="pinpad" class="pinpad"></div>
+  <div id="lockErr" class="err"></div>
+  <button id="btnForgot" style="color:#fff;text-decoration:underline;font-size:14px">Forgot PIN? Sign in again</button>
+</div>
+
+<div id="app" class="hide">
+  <header class="top">
+    <button id="btnBack" class="hide" style="font-size:22px">←</button>
+    <h1 id="title">Munafa Manager</h1>
+    <span id="net" class="pill">Online</span>
+    <button id="btnLock" title="Lock" style="font-size:18px">🔒</button>
+  </header>
+  <nav id="nav">
+    <button data-v="home">🏠<span>Home</span></button>
+    <button data-v="reports">📊<span>Reports</span></button>
+    <button data-v="masters">🗂️<span>Masters</span></button>
+    <button data-v="settings">⚙️<span>Settings</span></button>
+  </nav>
+  <main id="main"></main>
+  <button id="fab" class="fab">＋ Entry</button>
+</div>
+
+<!-- Entry panel (like your old app) -->
+<div id="sheet" class="sheet hide">
+  <div class="sh-head"><b id="shTitle">New entry</b><button id="shClose" style="font-size:20px">✕</button></div>
+  <div class="sh-box">
+    <div class="sh-dt"><input type="date" id="eDate"><input type="time" id="eTime"></div>
+    <div class="sh-ac"><button id="eAccBtn">Account</button><span id="eArrow">→</span><button id="eTgtBtn">Select</button></div>
+    <input id="eDesc" placeholder="Description (optional)" maxlength="200" autocomplete="off">
+    <div class="sh-amt"><input id="eAmt" placeholder="0" autocomplete="off"><button id="eSave" class="save">— EXPENSE</button></div>
+  </div>
+  <div id="eTabs" class="etabs"></div>
+  <div id="kp" class="kp"></div>
+  <div style="text-align:center;margin-top:10px"><button id="eDel" class="btn red sm hide">Delete this entry</button></div>
+</div>
+
+<div id="ov" class="ov hide"><div id="modal" class="modal"></div></div>
+<div id="toast" class="toast hide"></div>
+
+<script type="module">
+/* ==========================================================
+   MUNAFA MANAGER  v1.0  –  single-file PWA
+   Firebase (Google login + Firestore) | Chart.js | SheetJS | jsPDF
+   ========================================================== */
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+  from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED, collection, doc,
+  getDoc, getDocFromCache, setDoc, getDocsFromCache, onSnapshot, query, where, Timestamp, serverTimestamp }
+  from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+/* ===== EDIT: Firebase config (from Firebase → Project settings) ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDrO2i7sNm7kFUbHFUFK31XEDmmyZC171M",
+  authDomain: "munafa-manager.firebaseapp.com",
+  projectId: "munafa-manager",
+  storageBucket: "munafa-manager.firebasestorage.app",
+  messagingSenderId: "845258985120",
+  appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
+};
+/* ===== EDIT: settings ===== */
+const APP_VER = '1.0';
+const BOOK = 'main';                    // book id (more books later)
+const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
+const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
+const LIB = {
+  chart: 'https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js',
+  xlsx:  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+  jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js',
+  at:    'https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js'
+};
+
+/* ---------- Firebase ---------- */
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }) });
+
+/* ---------- State ---------- */
+const S = { uid:null, user:null, profile:null, accounts:new Map(), entries:new Map(), unsubs:[], started:false,
+  view:'home', accId:null, showN:200, mType:'BANK', mq:'', hiddenAt:0, pinBuf:'', pinTry:0,
+  rTab:'charts', rFrom:null, rTo:null, rAcc:null, rMonth:null, reps:[], charts:[],
+  e:{ id:null, acc:null, type:'EXPENSE', target:null } };
+
+/* ---------- Helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const fmt = n => r2(n).toLocaleString('en-IN', { maximumFractionDigits:2 });
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const nowT = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dmy = s => s ? s.split('-').reverse().join('-') : '';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fyY = s => { const [y, m] = s.split('-').map(Number); return m >= 4 ? y : y - 1; };
+const fyLbl = y => `FY ${y}-${String(y+1).slice(2)}`;
+const fyRange = y => [`${y}-04-01`, `${y+1}-03-31`];
+const isTouch = matchMedia('(pointer:coarse)').matches;
+const show = (id, on=true) => $('#'+id).classList.toggle('hide', !on);
+function screen(id){ ['boot','login','setup','lock','app'].forEach(x => show(x, x === id)); if (id !== 'app') { closeSheet(); closeModal(); } }
+let tT; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.remove('hide'); clearTimeout(tT); tT = setTimeout(() => t.classList.add('hide'), 2600); }
+async function sha(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join(''); }
+const rnd = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2,'0')).join('');
+const libP = {};
+function loadScript(src){ return libP[src] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete libP[src]; no(new Error('Could not load library (check internet)')); }; document.head.appendChild(s); }); }
+
+/* ---------- Account types ---------- */
+const TL = { BANK:'Bank Accounts', CASH:'Cash', CARD:'Credit Cards', DEBTOR:'Debtors', CREDITOR:'Creditors', INCOME:'Income Categories', EXPENSE:'Expense Categories' };
+const T1 = { BANK:'Bank', CASH:'Cash', CARD:'Card', DEBTOR:'Debtor', CREDITOR:'Creditor', INCOME:'Income', EXPENSE:'Expense' };
+const MONEY = ['BANK','CASH','CARD'], PARTY = ['DEBTOR','CREDITOR'], CATS = ['INCOME','EXPENSE'], ALLT = [...MONEY, ...PARTY, ...CATS];
+const ETYPES = ['EXPENSE','INCOME','PAYMENT','COLLECTION','TRANSFER'];
+const INTYPES = ['INCOME','COLLECTION'];
+const TGT = { EXPENSE:['EXPENSE'], INCOME:['INCOME'], PAYMENT:PARTY, COLLECTION:PARTY, TRANSFER:MONEY };
+const TGTLBL = { EXPENSE:'Select expense category', INCOME:'Select income category', PAYMENT:'Select party', COLLECTION:'Select party', TRANSFER:'Select account' };
+const DEF_SIDE = { BANK:'Dr', CASH:'Dr', CARD:'Cr', DEBTOR:'Dr', CREDITOR:'Cr' };
+const SIDE_OPTS = { BANK:[['Dr','Balance in account'],['Cr','Overdraft (negative)']], CASH:[['Dr','Cash in hand'],['Cr','Negative']],
+  CARD:[['Cr','Amount due on card'],['Dr','Credit balance on card']], DEBTOR:[['Dr','Receivable (they owe me)'],['Cr','Payable (I owe them)']],
+  CREDITOR:[['Cr','Payable (I owe them)'],['Dr','Receivable (they owe me)']] };
+const DEFAULTS = { CASH:['Cash in Hand'],
+  EXPENSE:['Food / Groceries','Travel','Fuel','Electricity','Mobile / Internet','Rent','Medical','Shopping','Household','Education','Insurance','Taxes','Bank Charges','Personal','Miscellaneous'],
+  INCOME:['Salary','Professional Fees','Interest','Dividend','Rent Received','Other Income'] };
+
+/* ---------- Data access ---------- */
+const acc = id => S.accounts.get(id);
+const nm = id => acc(id)?.name ?? '(deleted)';
+const accs = types => [...S.accounts.values()].filter(a => !a.deleted && (!types || types.includes(a.type))).sort((a,b) => a.name.localeCompare(b.name));
+const sk = e => `${e.date} ${e.time || '00:00'} ${String(e.createdAt || 0).padStart(15,'0')}`;
+let entCache = null;
+const ents = () => entCache ||= [...S.entries.values()].filter(e => !e.deleted && e.date).sort((a,b) => sk(a) < sk(b) ? -1 : 1);
+const dc = e => INTYPES.includes(e.type) ? { dr:e.acc, cr:e.target } : { dr:e.target, cr:e.acc };
+const isCash = id => ['BANK','CASH'].includes(acc(id)?.type);
+const flow = e => { const { dr, cr } = dc(e); const i = isCash(dr), o = isCash(cr); return i && !o ? e.amount : o && !i ? -e.amount : 0; };
+const opn = a => CATS.includes(a.type) ? 0 : (a.side === 'Cr' ? -1 : 1) * (+a.opening || 0);
+function balances(upto){ // Dr = +, Cr = −
+  const m = new Map(); for (const a of S.accounts.values()) m.set(a.id, opn(a));
+  for (const e of ents()) { if (upto && e.date > upto) break; const { dr, cr } = dc(e);
+    m.set(dr, (m.get(dr) || 0) + e.amount); m.set(cr, (m.get(cr) || 0) - e.amount); }
+  return m;
+}
+function balTxt(a, b){
+  b = r2(b);
+  if (a.type === 'CARD') return b <= 0 ? { t:'Due ₹' + fmt(-b), c: b < 0 ? 'out' : '' } : { t:'Credit ₹' + fmt(b), c:'in' };
+  if (PARTY.includes(a.type)) return b >= 0 ? { t:(b ? 'Receivable ₹' : '₹') + fmt(b), c: b ? 'in' : '' } : { t:'Payable ₹' + fmt(-b), c:'out' };
+  if (a.type === 'INCOME') return { t:'₹' + fmt(-b), c:'' };
+  return { t:'₹' + fmt(b), c: b < 0 ? 'out' : '' };
+}
+const drcrS = b => fmt(Math.abs(b)) + (r2(b) >= 0 ? ' Dr' : ' Cr');
+
+/* ---------- Sync (downloads only NEW/CHANGED records = stays in free limit) ---------- */
+const colRef = c => collection(db, 'users', S.uid, 'books', BOOK, c);
+async function sync(c, store){
+  const key = `mm_${S.uid}_${c}`;
+  try { (await getDocsFromCache(colRef(c))).forEach(d => store.set(d.id, { ...d.data({ serverTimestamps:'estimate' }), id:d.id })); } catch(e) {}
+  let last = +localStorage.getItem(key) || 0; const n = +localStorage.getItem(key + '_n') || 0;
+  if (!store.size || store.size < n) last = 0;
+  let max = last;
+  const un = onSnapshot(query(colRef(c), where('updatedAt', '>', Timestamp.fromMillis(last))), s => {
+    s.docChanges().forEach(ch => { if (ch.type === 'removed') return; const d = ch.doc;
+      store.set(d.id, { ...d.data({ serverTimestamps:'estimate' }), id:d.id });
+      if (!d.metadata.hasPendingWrites) { const t = d.get('updatedAt')?.toMillis?.() || 0; if (t > max) max = t; } });
+    localStorage.setItem(key, max); localStorage.setItem(key + '_n', store.size);
+    render();
+  }, err => { console.error(err); toast('Sync error: ' + err.code); });
+  S.unsubs.push(un);
+  render();
+}
+function put(c, id, patch){
+  const st = c === 'accounts' ? S.accounts : S.entries;
+  st.set(id, { ...(st.get(id) || {}), ...patch, id, updatedAt: Timestamp.now() });
+  render();
+  setDoc(doc(colRef(c), id), { ...patch, updatedAt: serverTimestamp() }, { merge:true }).catch(e => toast('Save failed: ' + e.message));
+}
+const newId = c => doc(colRef(c)).id;
+function addAccount(name, type, opening=0, side, phone=''){
+  const id = newId('accounts');
+  put('accounts', id, { name:name.trim(), type, opening:r2(opening), side: side || DEF_SIDE[type] || 'Dr', phone, deleted:false, createdAt:Date.now() });
+  return id;
+}
+const dupName = (name, type, exceptId) => accs([type]).some(a => a.id !== exceptId && a.name.toLowerCase() === name.trim().toLowerCase());
+
+/* ---------- Auth + profile ---------- */
+const profRef = () => doc(db, 'users', S.uid);
+$('#btnLogin').onclick = async () => {
+  $('#loginErr').textContent = ''; sessionStorage.setItem('mm_fresh', '1');
+  const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt:'select_account' });
+  try { await signInWithPopup(auth, p); }
+  catch (e) {
+    if (['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(e.code)) { try { await signInWithRedirect(auth, p); } catch(e2) { $('#loginErr').textContent = e2.message; } }
+    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('#loginErr').textContent = 'Login failed: ' + (e.code || e.message);
+  }
+};
+getRedirectResult(auth).catch(e => $('#loginErr').textContent = 'Login failed: ' + (e.code || e.message));
+
+onAuthStateChanged(auth, u => {
+  if (!u) { stopData(); screen('login'); return; }
+  S.user = u; S.uid = u.uid; screen('boot'); loadProfile();
+});
+async function loadProfile(){
+  let s = null;
+  try { s = await getDoc(profRef()); } catch(e) { try { s = await getDocFromCache(profRef()); } catch(e2) {} }
+  if (!s) { screen('login'); $('#loginErr').textContent = 'No internet. The first sign-in on a device needs internet.'; return; }
+  const reset = localStorage.getItem('mm_resetpin') === '1' && sessionStorage.getItem('mm_fresh') === '1';
+  if (!s.exists() || reset) return setupScreen(s.exists() ? s.data() : null);
+  S.profile = s.data(); startData(); lockScreen();
+}
+function startData(){ if (S.started) return; S.started = true; sync('accounts', S.accounts); sync('entries', S.entries);
+  setTimeout(() => Object.values(LIB).forEach(u => fetch(u, { mode:'no-cors' }).catch(() => {})), 6000); } // pre-save libraries for offline
+function stopData(){ S.unsubs.forEach(f => f()); S.unsubs = []; S.started = false; S.accounts.clear(); S.entries.clear(); entCache = null; S.profile = null; S.uid = null; }
+async function doSignOut(){ stopData(); await signOut(auth); }
+
+/* ---------- Setup (first time / reset PIN) ---------- */
+function setupScreen(existing){
+  S.setupExisting = !!existing; screen('setup');
+  $('#sTitle').textContent = existing ? 'Set a new PIN' : 'Welcome! Set up your account';
+  $('#sName').value = existing?.name || S.user.displayName || '';
+  $('#sPin').value = $('#sPin2').value = ''; $('#sErr').textContent = '';
+}
+$('#sForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const name = $('#sName').value.trim(), pin = $('#sPin').value, pin2 = $('#sPin2').value;
+  if (!name) return $('#sErr').textContent = 'Enter your name';
+  if (!/^\d{4,6}$/.test(pin)) return $('#sErr').textContent = 'PIN must be 4 to 6 digits';
+  if (pin !== pin2) return $('#sErr').textContent = 'PINs do not match';
+  const salt = rnd();
+  const prof = { name, email:S.user.email, pinHash: await sha(salt + ':' + pin), pinSalt:salt, pinLen:pin.length, fyStartMonth:4, currency:'INR' };
+  if (!S.setupExisting) prof.createdAt = Date.now();
+  try { await setDoc(profRef(), prof, { merge:true }); } catch(e) { return $('#sErr').textContent = 'Could not save: ' + e.message; }
+  S.profile = { ...(S.profile || {}), ...prof }; localStorage.removeItem('mm_resetpin');
+  const fresh = !S.setupExisting; startData();
+  if (fresh) Object.entries(DEFAULTS).forEach(([t, list]) => list.forEach(n => addAccount(n, t)));
+  S.pinTry = 0; openApp();
+};
+
+/* ---------- PIN lock ---------- */
+function lockScreen(){ screen('lock'); S.pinBuf = ''; $('#lockHi').textContent = 'Hi, ' + (S.profile?.name || ''); $('#lockErr').textContent = ''; drawDots(); }
+function drawDots(){ const n = S.profile?.pinLen || 4; $('#dots').innerHTML = Array.from({ length:n }, (_, i) => `<i class="${i < S.pinBuf.length ? 'f' : ''}"></i>`).join(''); }
+$('#pinpad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k => k ? `<button data-k="${k}">${k}</button>` : '<span></span>').join('');
+$('#pinpad').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) pinKey(k); };
+document.addEventListener('keydown', e => { if ($('#lock').classList.contains('hide')) return; if (/^\d$/.test(e.key)) pinKey(e.key); else if (e.key === 'Backspace') pinKey('⌫'); });
+async function pinKey(k){
+  const n = S.profile?.pinLen || 4;
+  if (k === '⌫') S.pinBuf = S.pinBuf.slice(0, -1); else if (S.pinBuf.length < n) S.pinBuf += k;
+  drawDots();
+  if (S.pinBuf.length === n) {
+    const ok = (await sha(S.profile.pinSalt + ':' + S.pinBuf)) === S.profile.pinHash;
+    if (ok) { S.pinTry = 0; openApp(); return; }
+    S.pinTry++; S.pinBuf = ''; drawDots();
+    $('#dots').classList.add('shake'); setTimeout(() => $('#dots').classList.remove('shake'), 400);
+    $('#lockErr').textContent = `Wrong PIN (${MAX_PIN_TRIES - S.pinTry} tries left)`;
+    if (S.pinTry >= MAX_PIN_TRIES) { toast('Too many wrong PINs – signed out'); doSignOut(); }
+  }
+}
+$('#btnForgot').onclick = () => modal(`<h2>Reset PIN</h2><p>You will be signed out. Sign in again with the same Google ID and set a new PIN. Your data stays safe.</p>
+  <div class="btns"><button class="btn" data-m="reset">Sign out &amp; reset</button><button class="btn sec" data-m="close">Cancel</button></div>`, {
+  reset: () => { localStorage.setItem('mm_resetpin', '1'); closeModal(); doSignOut(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) S.hiddenAt = Date.now();
+  else if (S.profile && !$('#app').classList.contains('hide') && Date.now() - S.hiddenAt > LOCK_AFTER_MS) lockScreen();
+});
+$('#btnLock').onclick = lockScreen;
+
+/* ---------- App shell + navigation ---------- */
+function openApp(){ screen('app'); go(S.view || 'home'); }
+function go(v, accId){
+  S.view = v; if (accId !== undefined) { S.accId = accId; S.showN = 200; }
+  $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === (v === 'account' ? 'home' : v)));
+  show('btnBack', v === 'account'); show('fab', v === 'home' || v === 'account');
+  window.scrollTo(0, 0); render(true);
+}
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
+$('#btnBack').onclick = () => go('home');
+window.addEventListener('popstate', () => {
+  if (!$('#ov').classList.contains('hide')) closeModal();
+  else if (!$('#sheet').classList.contains('hide')) closeSheet();
+  else if (S.view !== 'home' && !$('#app').classList.contains('hide')) go('home');
+});
+const netUpd = () => { const on = navigator.onLine; $('#net').textContent = on ? 'Online' : 'Offline – will sync'; $('#net').classList.toggle('off', !on); };
+addEventListener('online', netUpd); addEventListener('offline', netUpd); netUpd();
+
+let rq = false;
+function render(){
+  entCache = null;
+  if (rq || $('#app').classList.contains('hide')) return;
+  rq = true;
+  requestAnimationFrame(() => { rq = false; entCache = null;
+    const v = S.view; $('#title').textContent = v === 'account' ? (acc(S.accId)?.name || 'Account') : { home:'Munafa Manager', reports:'Reports', masters:'Masters', settings:'Settings' }[v];
+    ({ home:vHome, account:vAccount, reports:vReports, masters:vMasters, settings:vSettings })[v]();
+    if (!$('#sheet').classList.contains('hide')) paintSheet();
+  });
+}
+
+/* ---------- Modal ---------- */
+let mActs = {};
+function modal(html, acts = {}){ $('#modal').innerHTML = html; mActs = acts; show('ov'); history.pushState({ m:1 }, ''); }
+function closeModal(){ show('ov', false); mActs = {}; }
+$('#ov').onclick = e => { if (e.target.id === 'ov') return closeModal(); const b = e.target.closest('[data-m]'); if (!b) return;
+  const k = b.dataset.m; if (k === 'close') closeModal(); else mActs[k]?.(b); };
+
+/* ===================== HOME ===================== */
+function vHome(){
+  const t = today(), m = t.slice(0, 7); let ti = 0, te = 0, mi = 0, me = 0;
+  for (const e of ents()) {
+    if (e.type === 'INCOME') { if (e.date === t) ti += e.amount; if (e.date.startsWith(m)) mi += e.amount; }
+    else if (e.type === 'EXPENSE') { if (e.date === t) te += e.amount; if (e.date.startsWith(m)) me += e.amount; }
+  }
+  const B = balances(); let cash = 0; accs(['BANK','CASH']).forEach(a => cash += B.get(a.id) || 0);
+  const grp = t => { const l = accs([t]); if (!l.length) return '';
+    let tot = 0; const rows = l.map(a => { const b = B.get(a.id) || 0; tot += b; const x = balTxt(a, b);
+      return `<div class="row cl" data-acc="${a.id}"><span class="nm">${esc(a.name)}</span><span class="r ${x.c}">${x.t}</span></div>`; }).join('');
+    const xt = balTxt({ type:t }, tot);
+    return `<div class="card"><h3><span>${TL[t]}</span><span class="${xt.c}">${xt.t}</span></h3>${rows}</div>`; };
+  const recent = ents().slice(-15).reverse();
+  $('#main').innerHTML = `
+  <div class="grid4">
+    <div class="stat"><span class="small mut">Today income</span><b class="in">₹${fmt(ti)}</b></div>
+    <div class="stat"><span class="small mut">Today expense</span><b class="out">₹${fmt(te)}</b></div>
+    <div class="stat"><span class="small mut">${MON[+m.slice(5)-1]} income</span><b class="in">₹${fmt(mi)}</b></div>
+    <div class="stat"><span class="small mut">${MON[+m.slice(5)-1]} expense</span><b class="out">₹${fmt(me)}</b></div>
+    <div class="stat"><span class="small mut">Bank + Cash</span><b>₹${fmt(cash)}</b></div>
+  </div>
+  ${accs(MONEY).length ? '' : `<div class="card empty">👋 Start by adding your bank accounts, cards and parties.<br><br><button class="btn" data-act="gomasters">Go to Masters</button></div>`}
+  <div class="homecols">
+    <div>${MONEY.map(grp).join('')}${PARTY.map(grp).join('')}</div>
+    <div class="card"><h3><span>Recent entries</span><span class="link" data-act="daybook" style="cursor:pointer">Day book ›</span></h3>
+      ${recent.length ? recent.map(e => entRow(e, e.acc, null, true)).join('') : '<div class="empty">No entries yet. Tap ＋ Entry.</div>'}</div>
+  </div>`;
+}
+function entRow(e, viewId, run, showAcc){
+  const { dr } = dc(e); const s = dr === viewId ? 1 : -1;
+  const other = e.acc === viewId ? e.target : e.acc;
+  const lbl = e.type === 'TRANSFER' ? (s > 0 ? 'TRANSFER IN' : 'TRANSFER OUT') : e.type;
+  const when = e.date === today() ? 'TODAY' : dmy(e.date);
+  const va = acc(viewId);
+  return `<div class="row cl ent" data-eid="${e.id}"><div>
+     <div class="tp ${s > 0 ? 'in' : 'out'}">${lbl} <span class="mut" style="font-weight:400">${when} ${e.time || ''}</span></div>
+     <div class="nm">${showAcc ? esc(nm(e.acc)) + ' → ' : ''}${esc(nm(showAcc ? e.target : other))}</div>
+     ${e.desc ? `<div class="mut small">${esc(e.desc)}</div>` : ''}</div>
+   <div class="r"><div class="amt ${s > 0 ? 'in' : 'out'}">${s > 0 ? '+' : '−'}${fmt(e.amount)}</div>
+     ${run != null && va ? `<div class="small mut">Bal ${balTxt(va, run).t}</div>` : ''}</div></div>`;
+}
+
+/* ===================== ACCOUNT VIEW ===================== */
+function vAccount(){
+  const a = acc(S.accId); if (!a || a.deleted) return go('home');
+  let run = opn(a); const list = [];
+  for (const e of ents()) if (e.acc === a.id || e.target === a.id) { run += (dc(e).dr === a.id ? 1 : -1) * e.amount; list.push([e, run]); }
+  const x = balTxt(a, run); const shown = list.slice(-S.showN).reverse();
+  let lastD = '', rows = '';
+  for (const [e, rb] of shown) { if (e.date !== lastD) { lastD = e.date; rows += `<div class="dh">${e.date === today() ? 'Today' : dmy(e.date)}</div>`; } rows += entRow(e, a.id, rb); }
+  const isP = PARTY.includes(a.type);
+  $('#main').innerHTML = `<div class="card"><div class="acchead">
+    <div><div class="mut small">${T1[a.type]}${a.phone ? ' · ' + esc(a.phone) : ''}</div><div class="big ${x.c}">${x.t}</div></div>
+    <div class="btns">
+      ${isP ? `<button class="btn sm" data-act="pcol">＋ Received</button><button class="btn sm red" data-act="ppay">− Paid / Given</button>`
+            : `<button class="btn sm" data-act="anew">＋ New entry</button>`}
+      <button class="btn sm sec" data-act="aledger">📄 Ledger / Export</button>
+    </div></div></div>
+  <div class="card">${rows || '<div class="empty">No entries in this account yet.</div>'}
+   ${list.length > S.showN ? `<div style="text-align:center;padding:10px"><button class="btn sm sec" data-act="more">Show older entries</button></div>` : ''}</div>`;
+}
+
+/* ===================== ENTRY SHEET ===================== */
+const lastAcc = () => { const l = localStorage.getItem('mm_lastacc'); return acc(l) && !acc(l).deleted && MONEY.includes(acc(l).type) ? l : (accs(['BANK'])[0] || accs(MONEY)[0])?.id; };
+function openSheet(o = {}){
+  if (!accs(MONEY).length) { toast('First add a Bank / Cash / Card account'); return go('masters'); }
+  const e = o.id ? S.entries.get(o.id) : null;
+  S.e = e ? { id:e.id, acc:e.acc, type:e.type, target:e.target } : { id:null, acc:o.acc || lastAcc(), type:o.type || 'EXPENSE', target:o.target || null };
+  $('#eDate').value = e ? e.date : today(); $('#eTime').value = e ? (e.time || '') : nowT();
+  $('#eDesc').value = e ? (e.desc || '') : ''; $('#eAmt').value = e ? String(e.amount) : '';
+  S.dateTouched = !!e;
+  show('sheet'); history.pushState({ s:1 }, ''); paintSheet();
+  if (!isTouch) setTimeout(() => $('#eAmt').focus(), 50);
+}
+function closeSheet(){ show('sheet', false); }
+function paintSheet(){
+  const t = S.e.type, out = !INTYPES.includes(t) && t !== 'TRANSFER';
+  const sh = $('#sheet'); sh.classList.toggle('tin', INTYPES.includes(t)); sh.classList.toggle('ttr', t === 'TRANSFER');
+  $('#shTitle').textContent = S.e.id ? 'Edit entry' : 'New entry';
+  $('#eAccBtn').textContent = S.e.acc ? nm(S.e.acc) : 'Select account';
+  $('#eArrow').textContent = INTYPES.includes(t) ? '←' : '→';
+  $('#eTgtBtn').textContent = S.e.target ? nm(S.e.target) : TGTLBL[t];
+  $('#eSave').textContent = (S.e.id ? 'UPDATE ' : (INTYPES.includes(t) ? '+ ' : out ? '— ' : '⇄ ')) + t;
+  $('#eTabs').innerHTML = ETYPES.map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${x}</button>`).join('');
+  show('eDel', !!S.e.id);
+}
+$('#eTabs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (!t) return;
+  S.e.type = t; if (S.e.target && !TGT[t].includes(acc(S.e.target)?.type)) S.e.target = null; paintSheet(); };
+$('#shClose').onclick = closeSheet;
+$('#eAccBtn').onclick = () => openPicker('acc');
+$('#eTgtBtn').onclick = () => openPicker('target');
+$('#eDate').oninput = $('#eTime').oninput = () => S.dateTouched = true;
+$('#eAmt').setAttribute('inputmode', isTouch ? 'none' : 'decimal');
+$('#eAmt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveEntry(); } };
+$('#eSave').onclick = saveEntry;
+const KEYS = ['1','2','3','⌫','÷','4','5','6','+','×','7','8','9','−','C','.','0','00','=','✓'];
+$('#kp').innerHTML = KEYS.map(k => `<button data-k="${k}" class="${k === '✓' ? 'ok' : ''}">${k}</button>`).join('');
+if (!isTouch) show('kp', false);
+$('#kp').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; const el = $('#eAmt');
+  if (k === '⌫') el.value = el.value.slice(0, -1); else if (k === 'C') el.value = '';
+  else if (k === '=') { const v = calc(el.value); el.value = isNaN(v) ? el.value : String(v); }
+  else if (k === '✓') saveEntry(); else el.value += k === '−' ? '-' : k; };
+function calc(s){
+  s = String(s).replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '').trim();
+  if (!s) return 0; if (!/^[0-9+\-*/. ()]+$/.test(s)) return NaN;
+  try { const v = Function('"use strict";return (' + s + ')')(); return isFinite(v) ? r2(v) : NaN; } catch { return NaN; }
+}
+function saveEntry(){
+  const amt = calc($('#eAmt').value);
+  if (!(amt > 0)) return toast('Enter a valid amount');
+  if (!S.e.acc || !MONEY.includes(acc(S.e.acc)?.type)) return toast('Select an account');
+  if (!S.e.target) { toast(TGTLBL[S.e.type]); return openPicker('target'); }
+  if (S.e.acc === S.e.target) return toast('Both sides cannot be the same account');
+  const data = { date: $('#eDate').value || today(), time: S.dateTouched ? ($('#eTime').value || '') : nowT(), acc:S.e.acc, type:S.e.type,
+    target:S.e.target, amount:amt, desc:$('#eDesc').value.trim(), deleted:false };
+  localStorage.setItem('mm_lastacc', S.e.acc);
+  if (S.e.id) { put('entries', S.e.id, data); toast('Updated ✓'); closeSheet(); return; }
+  data.createdAt = Date.now(); put('entries', newId('entries'), data);
+  toast(`Saved ✓ ₹${fmt(amt)} ${S.e.type.toLowerCase()}`);
+  $('#eAmt').value = ''; $('#eDesc').value = ''; S.e.target = null; if (!S.dateTouched) $('#eTime').value = nowT();
+  paintSheet(); if (!isTouch) $('#eAmt').focus();
+}
+$('#eDel').onclick = () => modal(`<h2>Delete entry?</h2><p>This entry will be removed from all devices.</p>
+  <div class="btns"><button class="btn red" data-m="del">Delete</button><button class="btn sec" data-m="close">Cancel</button></div>`,
+  { del: () => { put('entries', S.e.id, { deleted:true }); closeModal(); closeSheet(); toast('Entry deleted'); } });
+
+/* ----- Picker (choose account / category / party, or add new) ----- */
+function openPicker(kind){
+  const types = kind === 'acc' ? MONEY : TGT[S.e.type];
+  const list = accs(types).filter(a => kind === 'acc' || a.id !== S.e.acc);
+  const draw = q => list.filter(a => a.name.toLowerCase().includes(q.toLowerCase()))
+    .map(a => `<button data-m="pick" data-id="${a.id}"><span>${esc(a.name)}</span><span class="mut small">${T1[a.type]}</span></button>`).join('') || '<div class="empty">Nothing found</div>';
+  modal(`<h2><span>${kind === 'acc' ? 'Select account' : TGTLBL[S.e.type]}</span><button data-m="close">✕</button></h2>
+    <input id="pq" placeholder="Search…" autocomplete="off"><div class="plist" id="pl">${draw('')}</div>
+    <div class="btns">${types.map(t => `<button class="btn sm sec" data-m="new" data-t="${t}">＋ New ${T1[t]}</button>`).join('')}</div>
+    <div id="pnew" class="frm hide" style="margin-top:10px"><input id="pnm" placeholder="Name"><button class="btn" data-m="add">Add &amp; select</button></div>`, {
+    pick: b => { S.e[kind] = b.dataset.id; if (kind === 'acc' && S.e.target === b.dataset.id) S.e.target = null; closeModal(); paintSheet(); if (!isTouch) $('#eAmt').focus(); },
+    new: b => { S.newT = b.dataset.t; show('pnew'); $('#pnm').placeholder = 'New ' + T1[S.newT] + ' name'; $('#pnm').value = $('#pq').value; $('#pnm').focus(); },
+    add: () => { const n = $('#pnm').value.trim(); if (!n) return toast('Enter a name'); if (dupName(n, S.newT)) return toast('Already exists');
+      S.e[kind] = addAccount(n, S.newT); closeModal(); paintSheet(); toast(T1[S.newT] + ' added'); }
+  });
+  $('#pq').oninput = e => $('#pl').innerHTML = draw(e.target.value);
+  $('#pnm').onkeydown = e => { if (e.key === 'Enter') mActs.add(); };
+  if (!isTouch) $('#pq').focus();
+}
+
+/* ===================== MASTERS ===================== */
+function vMasters(){
+  const t = S.mType, q = S.mq.toLowerCase();
+  const B = balances(); const list = accs([t]).filter(a => a.name.toLowerCase().includes(q));
+  const used = new Map(); for (const e of ents()) { used.set(e.acc, (used.get(e.acc) || 0) + 1); used.set(e.target, (used.get(e.target) || 0) + 1); }
+  $('#main').innerHTML = `<div class="tabs">${ALLT.map(x => `<button data-act="mt" data-t="${x}" class="${x === t ? 'on' : ''}">${TL[x]} (${accs([x]).length})</button>`).join('')}</div>
+  <div class="card"><div class="btns" style="margin-bottom:10px">
+     <button class="btn sm" data-act="madd">＋ Add ${T1[t]}</button><button class="btn sm sec" data-act="mbulk">Bulk add (paste list)</button></div>
+   <input id="mq" placeholder="Search ${TL[t]}…" value="${esc(S.mq)}">
+   ${list.map(a => { const x = balTxt(a, B.get(a.id) || 0);
+     return `<div class="row"><div><div class="nm">${esc(a.name)}</div><div class="small mut">
+       ${CATS.includes(a.type) ? '' : 'Opening: ' + (+a.opening ? fmt(a.opening) + ' (' + (SIDE_OPTS[a.type].find(s => s[0] === a.side)?.[1] || a.side) + ')' : '0') + ' · Now: '}<span class="${x.c}">${CATS.includes(a.type) ? 'Total: ' : ''}${x.t}</span>
+       · ${used.get(a.id) || 0} entries${a.phone ? ' · 📞 ' + esc(a.phone) : ''}</div></div>
+       <div class="btns"><button class="btn sm sec" data-act="medit" data-id="${a.id}">Edit</button><button class="btn sm sec" style="color:var(--red);border-color:var(--red)" data-act="mdel" data-id="${a.id}">Delete</button></div></div>`; }).join('')
+     || `<div class="empty">No ${TL[t]} yet.</div>`}</div>`;
+  const mq = $('#mq'); mq.oninput = e => { S.mq = e.target.value; const p = e.target.selectionStart; render(); requestAnimationFrame(() => { const n = $('#mq'); if (n) { n.focus(); n.setSelectionRange(p, p); } }); };
+}
+function accForm(a){
+  const t = a?.type || S.mType;
+  const sideSel = tp => SIDE_OPTS[tp] ? SIDE_OPTS[tp].map(([v, l]) => `<option value="${v}" ${(a?.side || DEF_SIDE[tp]) === v ? 'selected' : ''}>${l}</option>`).join('') : '';
+  modal(`<h2><span>${a ? 'Edit' : 'Add'} account</span><button data-m="close">✕</button></h2><div class="frm">
+    <label>Name<input id="fN" value="${esc(a?.name || '')}" maxlength="80"></label>
+    <label>Type<select id="fT">${ALLT.map(x => `<option value="${x}" ${x === t ? 'selected' : ''}>${T1[x]}</option>`).join('')}</select></label>
+    <div id="fOp" class="two"><label>Opening balance ₹<input id="fO" type="number" step="0.01" min="0" value="${a?.opening || ''}"></label>
+      <label>Opening is<select id="fS">${sideSel(t)}</select></label></div>
+    <label id="fPh">Mobile (for WhatsApp reminders)<input id="fP" inputmode="tel" value="${esc(a?.phone || '')}"></label>
+    <button class="btn" data-m="save">Save</button></div>`, {
+    save: () => { const n = $('#fN').value.trim(), tp = $('#fT').value; if (!n) return toast('Enter a name');
+      if (dupName(n, tp, a?.id)) return toast('This name already exists');
+      const cat = CATS.includes(tp); const op = cat ? 0 : r2($('#fO').value); if (op < 0) return toast('Opening cannot be negative – use "Opening is"');
+      const d = { name:n, type:tp, opening:op, side: cat ? 'Dr' : $('#fS').value, phone: PARTY.includes(tp) ? $('#fP').value.trim() : '' };
+      if (a) put('accounts', a.id, d); else addAccount(d.name, d.type, d.opening, d.side, d.phone);
+      closeModal(); toast('Saved ✓'); }
+  });
+  const upd = () => { const tp = $('#fT').value; show('fOp', !CATS.includes(tp)); show('fPh', PARTY.includes(tp)); $('#fS').innerHTML = sideSel(tp); };
+  $('#fT').onchange = upd; show('fOp', !CATS.includes(t)); show('fPh', PARTY.includes(t));
+}
+function bulkForm(){
+  const t = S.mType, cat = CATS.includes(t);
+  modal(`<h2><span>Bulk add – ${TL[t]}</span><button data-m="close">✕</button></h2><div class="frm">
+    <p class="small mut">One per line.${cat ? '' : ' Optional opening after a comma, e.g. <b>HDFC Bank, 125000</b>'}</p>
+    <textarea id="bk" rows="9" placeholder="${cat ? 'Fuel\nTravel\nRent' : 'HDFC Bank, 125000\nSBI Savings'}"></textarea>
+    <button class="btn" data-m="go">Add all</button></div>`, {
+    go: () => { let n = 0, sk = 0;
+      $('#bk').value.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+        const [name, op] = l.split(/[,\t]/).map(x => x.trim()); const amt = Math.abs(r2(String(op || '0').replace(/[^\d.-]/g, '')));
+        if (!name || dupName(name, t)) { sk++; return; } addAccount(name, t, cat ? 0 : amt); n++; });
+      closeModal(); toast(`${n} added${sk ? `, ${sk} skipped (duplicate/blank)` : ''}`); }
+  });
+}
+
+/* ===================== SETTINGS ===================== */
+let installEvt = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
+function vSettings(){
+  const p = S.profile || {};
+  $('#main').innerHTML = `
+  <div class="card"><h3>Profile</h3><div class="frm"><label>Name on reports<input id="stN" value="${esc(p.name || '')}"></label>
+    <div class="small mut">Google ID: ${esc(S.user?.email || '')}</div><button class="btn sm" data-act="sname">Save name</button></div></div>
+  <div class="card"><h3>Security</h3><div class="btns"><button class="btn sm" data-act="cpin">Change PIN</button><button class="btn sm sec" data-act="lock">Lock now</button>
+    <button class="btn sm red" data-act="signout">Sign out</button></div>
+    <p class="small mut">App asks PIN on every open and after ${LOCK_AFTER_MS / 60000} min in background.</p></div>
+  <div class="card"><h3>Backup</h3><p class="small mut">Your data is saved in the cloud under your Google ID. Reinstalling or a new phone brings everything back after sign-in. Extra copy:</p>
+    <div class="btns"><button class="btn sm" data-act="bkx">⬇ Excel backup</button><button class="btn sm sec" data-act="bkj">⬇ JSON backup</button></div></div>
+  ${installEvt ? `<div class="card"><h3>Install</h3><button class="btn" data-act="install">📲 Install Munafa Manager</button></div>` : ''}
+  <div class="card small mut">Munafa Manager v${APP_VER} · ${accs().length} accounts · ${ents().length} entries · ${navigator.onLine ? 'Online' : 'Offline'}</div>`;
+}
+function pinForm(){
+  modal(`<h2><span>Change PIN</span><button data-m="close">✕</button></h2><div class="frm">
+    <label>Current PIN<input id="p0" type="password" inputmode="numeric" maxlength="6"></label>
+    <label>New PIN (4–6 digits)<input id="p1" type="password" inputmode="numeric" maxlength="6"></label>
+    <label>Confirm new PIN<input id="p2" type="password" inputmode="numeric" maxlength="6"></label>
+    <button class="btn" data-m="ok">Change PIN</button></div>`, {
+    ok: async () => { const p = S.profile;
+      if ((await sha(p.pinSalt + ':' + $('#p0').value)) !== p.pinHash) return toast('Current PIN is wrong');
+      const n = $('#p1').value; if (!/^\d{4,6}$/.test(n)) return toast('PIN must be 4–6 digits'); if (n !== $('#p2').value) return toast('PINs do not match');
+      const salt = rnd(); const d = { pinSalt:salt, pinHash: await sha(salt + ':' + n), pinLen:n.length };
+      try { await setDoc(profRef(), d, { merge:true }); Object.assign(S.profile, d); closeModal(); toast('PIN changed ✓ (all devices)'); } catch(e) { toast('Needs internet: ' + e.message); } }
+  });
+}
+
+/* ===================== REPORTS ===================== */
+function fyList(){ const cur = fyY(today()); let min = cur; const e = ents(); if (e.length) min = Math.min(min, fyY(e[0].date)); const l = []; for (let y = cur; y >= min; y--) l.push(y); return l; }
+function months(from, to){ const out = []; let [y, m] = from.split('-').map(Number); const [ty, tm] = to.split('-').map(Number);
+  while ((y < ty || (y === ty && m <= tm)) && out.length < 120) { out.push(`${y}-${pad(m)}`); m++; if (m > 12) { m = 1; y++; } } return out; }
+const RT = { charts:'📈 Charts', ledger:'Ledger', balances:'Balances', categories:'Category-wise', outstanding:'Outstanding', daybook:'Day Book' };
+function vReports(){
+  if (!S.rFrom) [S.rFrom, S.rTo] = fyRange(fyY(today()));
+  const per = `${dmy(S.rFrom)} to ${dmy(S.rTo)}`; S.reps = [];
+  let body = '';
+  const t = S.rTab;
+  if (t === 'charts') body = repCharts(per);
+  else if (t === 'ledger') body = repLedger(per);
+  else if (t === 'balances') body = repBox(repBalances());
+  else if (t === 'categories') body = repBox(repCategories(per));
+  else if (t === 'outstanding') body = repBox(repOutstanding());
+  else body = repBox(repDaybook(per));
+  const curFy = fyList().find(y => fyRange(y)[0] === S.rFrom && fyRange(y)[1] === S.rTo);
+  $('#main').innerHTML = `<div class="tabs">${Object.entries(RT).map(([k, l]) => `<button data-act="rt" data-t="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div>
+   <div class="pbar"><select id="rFy"><option value="">Custom dates</option>${fyList().map(y => `<option value="${y}" ${y === curFy ? 'selected' : ''}>${fyLbl(y)}</option>`).join('')}</select>
+   <span class="small mut">${['balances','outstanding'].includes(t) ? 'As on' : 'From'}</span>
+   ${['balances','outstanding'].includes(t) ? '' : `<input type="date" id="rF" value="${S.rFrom}"><span class="small mut">to</span>`}<input type="date" id="rTo" value="${S.rTo}"></div>${body}`;
+  $('#rFy').onchange = e => { if (e.target.value) { [S.rFrom, S.rTo] = fyRange(+e.target.value); S.rMonth = null; render(); } };
+  if ($('#rF')) $('#rF').onchange = e => { if (e.target.value) { S.rFrom = e.target.value; S.rMonth = null; render(); } };
+  $('#rTo').onchange = e => { if (e.target.value) { S.rTo = e.target.value; S.rMonth = null; render(); } };
+  if ($('#rAcc')) $('#rAcc').onchange = e => { S.rAcc = e.target.value; render(); };
+  if (t === 'charts') drawCharts();
+}
+function repBox(rep, extraTop = ''){
+  const i = S.reps.push(rep) - 1; const f = v => typeof v === 'number' ? fmt(v) : esc(v ?? '');
+  const num = new Set(rep.num || []);
+  return `<div class="card">${extraTop}<h3><span>${esc(rep.title)}</span><span class="mut" style="text-transform:none">${esc(rep.period || '')}</span></h3>
+   <div class="btns" style="margin-bottom:10px">
+     <button class="btn sm" data-act="xp" data-r="${i}" data-k="pdf">PDF</button><button class="btn sm" data-act="xp" data-r="${i}" data-k="xlsx">Excel</button>
+     <button class="btn sm sec" data-act="xp" data-r="${i}" data-k="pdf" data-s="1">Share PDF (WhatsApp)</button>
+     <button class="btn sm sec" data-act="xp" data-r="${i}" data-k="xlsx" data-s="1">Share Excel</button></div>
+   <div class="tblw"><table class="rep"><thead><tr>${rep.cols.map((c, j) => `<th class="${num.has(j) ? 'n' : ''}">${esc(c)}</th>`).join('')}${rep.wa ? '<th></th>' : ''}</tr></thead>
+   <tbody>${rep.rows.map((r, ri) => `<tr${rep.click ? ` class="cl" ${rep.click[ri] || ''}` : ''}>${r.map((v, j) => `<td class="${num.has(j) ? 'n' : ''}">${f(v)}</td>`).join('')}${rep.wa ? `<td>${rep.wa[ri] || ''}</td>` : ''}</tr>`).join('')
+     || `<tr><td colspan="${rep.cols.length}" class="mut">No data for this period</td></tr>`}</tbody>
+   ${rep.foot ? `<tfoot>${rep.foot.map(r => `<tr>${r.map((v, j) => `<td class="${num.has(j) ? 'n' : ''}">${f(v)}</td>`).join('')}${rep.wa ? '<td></td>' : ''}</tr>`).join('')}</tfoot>` : ''}</table></div></div>`;
+}
+const inP = e => e.date >= S.rFrom && e.date <= S.rTo;
+function repLedger(per){
+  const all = accs(); if (!acc(S.rAcc) || acc(S.rAcc).deleted) S.rAcc = all[0]?.id;
+  const a = acc(S.rAcc);
+  const sel = `<select id="rAcc" style="margin-bottom:10px">${ALLT.map(t => { const l = accs([t]); return l.length ? `<optgroup label="${TL[t]}">${l.map(x => `<option value="${x.id}" ${x.id === S.rAcc ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
+  if (!a) return `<div class="card empty">No accounts yet.</div>`;
+  let bal = opn(a), ti = 0, to = 0; const rows = [];
+  for (const e of ents()) { if (e.acc !== a.id && e.target !== a.id) continue; if (e.date > S.rTo) break;
+    const s = (dc(e).dr === a.id ? 1 : -1) * e.amount;
+    if (e.date < S.rFrom) { if (!CATS.includes(a.type)) bal += s; continue; }
+    if (rows.length === 0) rows.push(['', 'Opening balance', '', '', '', '', drcrS(bal)]);
+    bal += s; s > 0 ? ti += s : to -= s;
+    rows.push([dmy(e.date), nm(e.acc === a.id ? e.target : e.acc), e.type, e.desc || '', s > 0 ? s : '', s < 0 ? -s : '', drcrS(bal)]); }
+  if (!rows.length) rows.push(['', 'Opening balance', '', '', '', '', drcrS(bal)]);
+  return repBox({ title:`Ledger: ${a.name}`, period:per, file:`Ledger_${a.name}`, cols:['Date','Particulars','Type','Description','In (+)','Out (−)','Balance'], num:[4,5,6],
+    rows, foot:[['', 'Closing balance', '', '', ti, to, drcrS(bal)]] }, sel);
+}
+function repBalances(){
+  const B = balances(S.rTo); let tdr = 0, tcr = 0; const rows = [];
+  for (const t of [...MONEY, ...PARTY]) for (const a of accs([t])) { const b = r2(B.get(a.id) || 0); if (!b && !+a.opening) continue;
+    b >= 0 ? tdr += b : tcr -= b; rows.push([T1[t], a.name, b > 0 ? b : '', b < 0 ? -b : '']); }
+  return { title:'Account balances', period:'As on ' + dmy(S.rTo), file:'Balances', cols:['Group','Account','Debit (asset / receivable)','Credit (due / payable)'], num:[2,3],
+    rows, foot:[['', 'Total', tdr, tcr], ['', 'Net worth (Debit − Credit)', r2(tdr - tcr), '']] };
+}
+function repCategories(per){
+  const m = new Map(); let ti = 0, te = 0;
+  for (const e of ents()) { if (!inP(e) || !CATS.includes(e.type)) continue; m.set(e.target, (m.get(e.target) || 0) + e.amount); e.type === 'INCOME' ? ti += e.amount : te += e.amount; }
+  const rows = []; for (const t of CATS) [...m].filter(([id]) => acc(id)?.type === t).sort((a, b) => b[1] - a[1])
+    .forEach(([id, v]) => rows.push([T1[t], nm(id), v, r2(v * 100 / ((t === 'INCOME' ? ti : te) || 1)) + '%']));
+  return { title:'Category-wise income & expense', period:per, file:'Category_report', cols:['Type','Category','Amount','Share'], num:[2,3],
+    rows, foot:[['', 'Total income', ti, ''], ['', 'Total expense', te, ''], ['', 'Net surplus / (deficit)', r2(ti - te), '']] };
+}
+function repOutstanding(){
+  const B = balances(S.rTo); let tr = 0, tp = 0; const rows = [], wa = [];
+  for (const a of accs(PARTY)) { const b = r2(B.get(a.id) || 0); if (!b) continue; b > 0 ? tr += b : tp -= b;
+    rows.push([a.name, T1[a.type], b > 0 ? b : '', b < 0 ? -b : '', a.phone || '']);
+    let ph = (a.phone || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
+    const msg = b > 0 ? `Dear ${a.name}, as per my records ₹${fmt(b)} is outstanding from you as on ${dmy(S.rTo)}. Kindly arrange payment. - ${S.profile.name}` : `Dear ${a.name}, as per my records ₹${fmt(-b)} is payable to you as on ${dmy(S.rTo)}. - ${S.profile.name}`;
+    wa.push(`<a class="link small" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}">WhatsApp</a>`); }
+  return { title:'Debtors / Creditors outstanding', period:'As on ' + dmy(S.rTo), file:'Outstanding', cols:['Party','Type','Receivable','Payable','Mobile'], num:[2,3], rows, wa,
+    foot:[['Total', '', tr, tp, ''], ['Net receivable / (payable)', '', r2(tr - tp), '', '']] };
+}
+const dayRows = list => list.map(e => [dmy(e.date), e.time || '', e.type, nm(e.acc), nm(e.target), e.desc || '', e.amount]);
+function repDaybook(per){
+  const l = ents().filter(inP);
+  return { title:'Day book', period:per, file:'Day_book', cols:['Date','Time','Type','Account','Against','Description','Amount'], num:[6], rows:dayRows(l), foot:[['', '', '', '', '', `${l.length} entries`, '']] };
+}
+function monthData(){
+  const ms = months(S.rFrom, S.rTo), idx = new Map(ms.map((m, i) => [m, i]));
+  const d = { ms, inc:ms.map(() => 0), exp:ms.map(() => 0), fin:ms.map(() => 0), fout:ms.map(() => 0) };
+  for (const e of ents()) { if (!inP(e)) continue; const i = idx.get(e.date.slice(0, 7)); if (i == null) continue;
+    if (e.type === 'INCOME') d.inc[i] += e.amount; else if (e.type === 'EXPENSE') d.exp[i] += e.amount;
+    const f = flow(e); if (f > 0) d.fin[i] += f; else d.fout[i] -= f; }
+  return d;
+}
+const mLbl = m => MON[+m.slice(5) - 1] + '-' + m.slice(2, 4);
+function repCharts(per){
+  const d = monthData(); S.md = d;
+  const rows = d.ms.map((m, i) => [mLbl(m), d.inc[i], d.exp[i], r2(d.inc[i] - d.exp[i]), d.fin[i], d.fout[i], r2(d.fin[i] - d.fout[i])]);
+  const sum = k => r2(d[k].reduce((a, b) => a + b, 0));
+  let html = `<div class="card"><h3><span>Income vs Expense (month-wise)</span><span class="mut" style="text-transform:none">tap a month for entries</span></h3><div class="chartbox"><canvas id="ch1"></canvas></div></div>
+   <div class="card"><h3><span>Cash inflow vs outflow (Bank + Cash)</span><span class="mut" style="text-transform:none">tap a month for entries</span></h3><div class="chartbox"><canvas id="ch2"></canvas></div></div>`;
+  if (S.rMonth) { const { m, k } = S.rMonth; const l = ents().filter(e => e.date.startsWith(m) && inP(e) && (k === 'ie' ? CATS.includes(e.type) : flow(e) !== 0));
+    html += repBox({ title:`${k === 'ie' ? 'Income & expense' : 'Cash flow'} entries – ${mLbl(m)}`, period:per, file:`Entries_${m}`,
+      cols:['Date','Time','Type','Account','Against','Description','Amount'], num:[6], rows: dayRows(l).map((r, i) => { if (k === 'cash') r[6] = flow(l[i]); return r; }) }); }
+  html += repBox({ title:'Month-wise summary', period:per, file:'Monthly_summary', cols:['Month','Income','Expense','Net','Cash inflow','Cash outflow','Net flow'], num:[1,2,3,4,5,6], rows,
+    foot:[['Total', sum('inc'), sum('exp'), r2(sum('inc') - sum('exp')), sum('fin'), sum('fout'), r2(sum('fin') - sum('fout'))]] });
+  return html;
+}
+async function drawCharts(){
+  try { await loadScript(LIB.chart); } catch(e) { return toast(e.message); }
+  if (S.view !== 'reports' || S.rTab !== 'charts' || !$('#ch1')) return;
+  S.charts.forEach(c => c.destroy()); S.charts = [];
+  const d = S.md, labels = d.ms.map(mLbl);
+  const mk = (id, k, sets) => new Chart($(id), { type:'bar', data:{ labels, datasets:sets },
+    options:{ responsive:true, maintainAspectRatio:false, onClick:(ev, els) => { if (els.length) { S.rMonth = { m:d.ms[els[0].index], k }; render(); } },
+      plugins:{ tooltip:{ callbacks:{ label:c => `${c.dataset.label}: ₹${fmt(c.raw)}` } } }, scales:{ y:{ ticks:{ callback:v => fmt(v) } } } } });
+  S.charts.push(mk('#ch1', 'ie', [{ label:'Income', data:d.inc, backgroundColor:'#15803d' }, { label:'Expense', data:d.exp, backgroundColor:'#b91c1c' }]));
+  S.charts.push(mk('#ch2', 'cash', [{ label:'Inflow', data:d.fin, backgroundColor:'#0f766e' }, { label:'Outflow', data:d.fout, backgroundColor:'#f59e0b' }]));
+}
+
+/* ---------- Export: PDF / Excel / Share ---------- */
+const hdr = () => `Munafa Manager - ${S.profile?.name || ''}`;
+async function exportRep(rep, kind, share){
+  try {
+    let blob, name = rep.file.replace(/[^\w-]+/g, '_') + '_' + today();
+    if (kind === 'xlsx') {
+      await loadScript(LIB.xlsx);
+      const aoa = [[hdr()], [rep.title], [rep.period || ''], [], rep.cols, ...rep.rows, ...(rep.foot || [])];
+      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = rep.cols.map((c, i) => ({ wch: i === 0 ? 14 : 20 }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Report');
+      blob = new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); name += '.xlsx';
+    } else {
+      await loadScript(LIB.jspdf); await loadScript(LIB.at);
+      const { jsPDF } = window.jspdf; const d = new jsPDF({ orientation: rep.cols.length > 5 ? 'landscape' : 'portrait', unit:'pt', format:'a4' });
+      const clean = v => (typeof v === 'number' ? fmt(v) : String(v ?? '')).replace(/₹/g, 'Rs.').replace(/[−–—]/g, '-');
+      d.setFontSize(14); d.text(hdr(), 40, 40); d.setFontSize(11); d.text(clean(rep.title), 40, 58);
+      d.setFontSize(9); d.setTextColor(100); d.text(`${rep.period || ''}   |   Generated ${dmy(today())} ${nowT()}   |   Amounts in Rs.`, 40, 72); d.setTextColor(0);
+      const o = { startY:84, head:[rep.cols.map(clean)], body:rep.rows.map(r => r.map(clean)), foot:(rep.foot || []).map(r => r.map(clean)), showFoot:'lastPage',
+        styles:{ fontSize:8, cellPadding:3 }, headStyles:{ fillColor:[15,118,110] }, footStyles:{ fillColor:[235,235,235], textColor:20, fontStyle:'bold' },
+        columnStyles:Object.fromEntries((rep.num || []).map(i => [i, { halign:'right' }])) };
+      if (window.autoTable) window.autoTable(d, o); else d.autoTable(o);
+      blob = d.output('blob'); name += '.pdf';
+    }
+    deliver(blob, name, share);
+  } catch(e) { toast('Export failed: ' + e.message); }
+}
+function deliver(blob, name, share){
+  if (share) { const f = new File([blob], name, { type:blob.type });
+    if (navigator.canShare && navigator.canShare({ files:[f] })) { navigator.share({ files:[f], title:name }).catch(() => {}); return; }
+    toast('Share not supported on this device – downloading'); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+}
+async function backup(kind){
+  const A = accs(), E = ents();
+  if (kind === 'json') return deliver(new Blob([JSON.stringify({ app:'Munafa Manager', ver:APP_VER, exportedAt:new Date().toISOString(), name:S.profile.name,
+    accounts:A.map(({ updatedAt, ...a }) => a), entries:E.map(({ updatedAt, ...e }) => e) }, null, 1)], { type:'application/json' }), `MunafaManager_backup_${today()}.json`);
+  try { await loadScript(LIB.xlsx); } catch(e) { return toast(e.message); }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Name','Type','Opening','Opening side','Mobile'], ...A.map(a => [a.name, T1[a.type], +a.opening || 0, a.side, a.phone || ''])]), 'Accounts');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date','Time','Type','Account','Against','Description','Amount'], ...E.map(e => [e.date, e.time || '', e.type, nm(e.acc), nm(e.target), e.desc || '', e.amount])]), 'Entries');
+  deliver(new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `MunafaManager_backup_${today()}.xlsx`);
+}
+
+/* ---------- Click actions (all screens) ---------- */
+$('#fab').onclick = () => openSheet(S.view === 'account' && MONEY.includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
+$('#main').onclick = e => {
+  const ea = e.target.closest('[data-acc]'); if (ea) { history.pushState({ a:1 }, ''); return go('account', ea.dataset.acc); }
+  const ee = e.target.closest('[data-eid]'); if (ee) return openSheet({ id:ee.dataset.eid });
+  const b = e.target.closest('[data-act]'); if (!b) return; const k = b.dataset.act, id = b.dataset.id;
+  const A = {
+    gomasters: () => go('masters'),
+    daybook: () => { S.rTab = 'daybook'; go('reports'); },
+    anew: () => openSheet({ acc:S.accId }),
+    pcol: () => openSheet({ type:'COLLECTION', target:S.accId }),
+    ppay: () => openSheet({ type:'PAYMENT', target:S.accId }),
+    aledger: () => { S.rTab = 'ledger'; S.rAcc = S.accId; go('reports'); },
+    more: () => { S.showN += 300; render(); },
+    mt: () => { S.mType = b.dataset.t; S.mq = ''; render(); },
+    madd: () => accForm(null),
+    mbulk: bulkForm,
+    medit: () => accForm(acc(id)),
+    mdel: () => { const n = ents().filter(x => x.acc === id || x.target === id).length;
+      if (n) return toast(`Used in ${n} entries – cannot delete. Rename it instead.`);
+      modal(`<h2>Delete "${esc(nm(id))}"?</h2><div class="btns"><button class="btn red" data-m="d">Delete</button><button class="btn sec" data-m="close">Cancel</button></div>`,
+        { d: () => { put('accounts', id, { deleted:true }); closeModal(); toast('Deleted'); } }); },
+    sname: () => { const n = $('#stN').value.trim(); if (!n) return toast('Enter name'); S.profile.name = n; setDoc(profRef(), { name:n }, { merge:true }).catch(er => toast(er.message)); toast('Name saved ✓'); },
+    cpin: pinForm, lock: lockScreen, signout: () => doSignOut(),
+    bkx: () => backup('xlsx'), bkj: () => backup('json'),
+    install: async () => { installEvt?.prompt(); installEvt = null; render(); },
+    rt: () => { S.rTab = b.dataset.t; S.rMonth = null; render(); },
+    xp: () => exportRep(S.reps[+b.dataset.r], b.dataset.k, !!b.dataset.s)
+  };
+  A[k]?.();
+};
+
+/* ---------- Service worker (offline + install) ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
