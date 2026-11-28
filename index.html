@@ -220,7 +220,7 @@ const firebaseConfig = {
   appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
 };
 /* ===== EDIT: settings ===== */
-const APP_VER = '1.2';
+const APP_VER = '1.3';
 const BOOK = 'main';                    // book id (more books later)
 const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
 const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
@@ -266,15 +266,15 @@ const libP = {};
 function loadScript(src){ return libP[src] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete libP[src]; no(new Error('Could not load library (check internet)')); }; document.head.appendChild(s); }); }
 
 /* ---------- Account types ---------- */
-const TL = { BANK:'Bank Accounts', CASH:'Cash', CARD:'Credit Cards', DEBTOR:'Debtors', CREDITOR:'Creditors', INCOME:'Income Categories', EXPENSE:'Expense Categories' };
-const T1 = { BANK:'Bank', CASH:'Cash', CARD:'Card', DEBTOR:'Debtor', CREDITOR:'Creditor', INCOME:'Income', EXPENSE:'Expense' };
-const MONEY = ['BANK','CASH','CARD'], PARTY = ['DEBTOR','CREDITOR'], CATS = ['INCOME','EXPENSE'], ALLT = [...MONEY, ...PARTY, ...CATS];
+const TL = { BANK:'Bank Accounts', CASH:'Cash', CARD:'Credit Cards', ASSET:'Other Assets', DEBTOR:'Debtors', CREDITOR:'Creditors', INCOME:'Income Categories', EXPENSE:'Expense Categories' };
+const T1 = { BANK:'Bank', CASH:'Cash', CARD:'Card', ASSET:'Other Asset', DEBTOR:'Debtor', CREDITOR:'Creditor', INCOME:'Income', EXPENSE:'Expense' };
+const MONEY = ['BANK','CASH','CARD'], SRC = [...MONEY, 'ASSET'], PARTY = ['DEBTOR','CREDITOR'], CATS = ['INCOME','EXPENSE'], ALLT = [...SRC, ...PARTY, ...CATS];
 const ETYPES = ['EXPENSE','INCOME','PAYMENT','COLLECTION','TRANSFER'];
 const INTYPES = ['INCOME','COLLECTION'];
-const TGT = { EXPENSE:['EXPENSE'], INCOME:['INCOME'], PAYMENT:PARTY, COLLECTION:PARTY, TRANSFER:MONEY };
+const TGT = { EXPENSE:['EXPENSE'], INCOME:['INCOME'], PAYMENT:PARTY, COLLECTION:PARTY, TRANSFER:SRC };
 const TGTLBL = { EXPENSE:'Select expense category', INCOME:'Select income category', PAYMENT:'Select party', COLLECTION:'Select party', TRANSFER:'Select account' };
-const DEF_SIDE = { BANK:'Dr', CASH:'Dr', CARD:'Cr', DEBTOR:'Dr', CREDITOR:'Cr' };
-const SIDE_OPTS = { BANK:[['Dr','Balance in account'],['Cr','Overdraft (negative)']], CASH:[['Dr','Cash in hand'],['Cr','Negative']],
+const DEF_SIDE = { ASSET:'Dr', BANK:'Dr', CASH:'Dr', CARD:'Cr', DEBTOR:'Dr', CREDITOR:'Cr' };
+const SIDE_OPTS = { ASSET:[['Dr','Asset value / receivable'],['Cr','Negative']], BANK:[['Dr','Balance in account'],['Cr','Overdraft (negative)']], CASH:[['Dr','Cash in hand'],['Cr','Negative']],
   CARD:[['Cr','Amount due on card'],['Dr','Credit balance on card']], DEBTOR:[['Dr','Receivable (they owe me)'],['Cr','Payable (I owe them)']],
   CREDITOR:[['Cr','Payable (I owe them)'],['Dr','Receivable (they owe me)']] };
 const DEFAULTS = { CASH:['Cash in Hand'],
@@ -503,7 +503,7 @@ function vHome(){
   ${accs(MONEY).length ? '' : `<div class="card empty">👋 Start by adding your bank accounts, cards and parties.<br><br><button class="btn" data-act="gomasters">Go to Masters</button></div>`}
   ${cardAlerts()}
   <div class="homecols">
-    <div>${MONEY.map(grp).join('')}${PARTY.map(grp).join('')}</div>
+    <div>${SRC.map(grp).join('')}${PARTY.map(grp).join('')}</div>
     <div class="card"><h3><span>Recent entries</span><span class="link" data-act="daybook" style="cursor:pointer">Day book ›</span></h3>
       ${recent.length ? recent.map(e => entRow(e, e.acc, null, true)).join('') : '<div class="empty">No entries yet. Tap ＋ Entry.</div>'}</div>
   </div>`;
@@ -552,7 +552,7 @@ function vAccount(){
 }
 
 /* ===================== ENTRY SHEET ===================== */
-const lastAcc = () => { const l = localStorage.getItem('mm_lastacc'); return acc(l) && !acc(l).deleted && MONEY.includes(acc(l).type) ? l : (accs(['BANK'])[0] || accs(MONEY)[0])?.id; };
+const lastAcc = () => { const l = localStorage.getItem('mm_lastacc'); return acc(l) && !acc(l).deleted && SRC.includes(acc(l).type) ? l : (accs(['BANK'])[0] || accs(MONEY)[0])?.id; };
 function openSheet(o = {}){
   if (!accs(MONEY).length) { toast('First add a Bank / Cash / Card account'); return go('masters'); }
   const e = o.id ? S.entries.get(o.id) : null;
@@ -599,7 +599,7 @@ function calc(s){
 function saveEntry(){
   const amt = calc($('#eAmt').value);
   if (!(amt > 0)) return toast('Enter a valid amount');
-  if (!S.e.acc || !MONEY.includes(acc(S.e.acc)?.type)) return toast('Select an account');
+  if (!S.e.acc || !SRC.includes(acc(S.e.acc)?.type)) return toast('Select an account');
   if (!S.e.target) { toast(TGTLBL[S.e.type]); return openPicker('target'); }
   if (S.e.acc === S.e.target) return toast('Both sides cannot be the same account');
   const data = { date: $('#eDate').value || today(), time: S.dateTouched ? ($('#eTime').value || '') : nowT(), acc:S.e.acc, type:S.e.type,
@@ -617,7 +617,7 @@ $('#eDel').onclick = () => modal(`<h2>Delete entry?</h2><p>This entry will be re
 
 /* ----- Picker (choose account / category / party, or add new) ----- */
 function openPicker(kind){
-  const types = kind === 'acc' ? MONEY : TGT[S.e.type];
+  const types = kind === 'acc' ? SRC : TGT[S.e.type];
   const list = accs(types).filter(a => kind === 'acc' || a.id !== S.e.acc);
   const draw = q => list.filter(a => a.name.toLowerCase().includes(q.toLowerCase()))
     .map(a => `<button data-m="pick" data-id="${a.id}"><span>${esc(a.name)}</span><span class="mut small">${T1[a.type]}</span></button>`).join('') || '<div class="empty">Nothing found</div>';
@@ -777,7 +777,7 @@ function repLedger(per){
 }
 function repBalances(){
   const B = balances(S.rTo); let tdr = 0, tcr = 0; const rows = [];
-  for (const t of [...MONEY, ...PARTY]) for (const a of accs([t])) { const b = r2(B.get(a.id) || 0); if (!b && !+a.opening) continue;
+  for (const t of [...SRC, ...PARTY]) for (const a of accs([t])) { const b = r2(B.get(a.id) || 0); if (!b && !+a.opening) continue;
     b >= 0 ? tdr += b : tcr -= b; rows.push([T1[t], a.name, b > 0 ? b : '', b < 0 ? -b : '']); }
   return { title:'Account balances', period:'As on ' + dmy(S.rTo), file:'Balances', cols:['Group','Account','Debit (asset / receivable)','Credit (due / payable)'], num:[2,3],
     rows, foot:[['', 'Total', tdr, tcr], ['', 'Net worth (Debit − Credit)', r2(tdr - tcr), '']] };
@@ -884,7 +884,7 @@ async function backup(kind){
 }
 
 /* ---------- Click actions (all screens) ---------- */
-$('#fab').onclick = () => openSheet(S.view === 'account' && MONEY.includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
+$('#fab').onclick = () => openSheet(S.view === 'account' && SRC.includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
 $('#main').onclick = e => {
   const ea = e.target.closest('[data-acc]'); if (ea) { history.pushState({ a:1 }, ''); return go('account', ea.dataset.acc); }
   const ee = e.target.closest('[data-eid]'); if (ee) return openSheet({ id:ee.dataset.eid });
