@@ -114,6 +114,10 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
 table.rep tfoot td{font-weight:700;background:#f3f4f6}
 table.rep tr.cl{cursor:pointer}table.rep tr.cl:hover{background:#f0fdfa}
 .chartbox{position:relative;height:280px}
+/* Install / Open-app bar */
+.instbar{position:fixed;top:0;left:0;right:0;z-index:85;background:#fef3c7;color:#111;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.instbar span{flex:1}
+body.hasbar{padding-top:48px}
 /* Laptop */
 @media(min-width:900px){
  #nav{top:0;bottom:0;right:auto;width:84px;flex-direction:column;border-top:0;border-right:1px solid var(--bd);padding-top:70px}
@@ -131,6 +135,8 @@ table.rep tr.cl{cursor:pointer}table.rep tr.cl:hover{background:#f0fdfa}
 </style>
 </head>
 <body>
+
+<div id="instBar" class="instbar hide"><span id="instTxt"></span><button id="instBtn" class="btn sm"></button><button id="instX" title="Close" style="font-size:18px">✕</button></div>
 
 <div id="boot" class="screen"><div class="logo">₹</div><p>Loading Munafa Manager…</p></div>
 
@@ -220,7 +226,7 @@ const firebaseConfig = {
   appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
 };
 /* ===== EDIT: settings ===== */
-const APP_VER = '1.3';
+const APP_VER = '1.4';
 const BOOK = 'main';                    // book id (more books later)
 const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
 const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
@@ -690,7 +696,44 @@ function bulkForm(){
 }
 
 /* ===================== SETTINGS ===================== */
-let installEvt = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
+/* ---------- Install bar: "Install app" or "Open app" when opened in a browser ---------- */
+let installEvt = null;
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isAndroid = /Android/i.test(navigator.userAgent), isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+if (isStandalone) localStorage.setItem('mm_installed', '1');
+let barFn = null;
+function bar(txt, btn, fn){
+  if (isStandalone || sessionStorage.getItem('mm_barx')) return;
+  $('#instTxt').textContent = txt; $('#instBtn').textContent = btn || ''; show('instBtn', !!btn); barFn = fn;
+  show('instBar'); document.body.classList.add('hasbar');
+}
+function hideBar(){ show('instBar', false); document.body.classList.remove('hasbar'); }
+$('#instBtn').onclick = () => barFn?.();
+$('#instX').onclick = () => { sessionStorage.setItem('mm_barx', '1'); hideBar(); };
+function doInstall(){
+  if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(c => { if (c.outcome === 'accepted') hideBar(); }); installEvt = null; return; }
+  modal(`<h2><span>Install Munafa Manager</span><button data-m="close">✕</button></h2>
+    ${isIOS ? '<p>In Safari: tap <b>Share ⬆</b> → <b>Add to Home Screen</b> → <b>Add</b>.</p>'
+      : isAndroid ? '<p>In Chrome: tap <b>⋮</b> (top-right) → <b>Add to Home screen</b> / <b>Install app</b>.</p>'
+      : '<p>In Chrome / Edge: click the <b>install icon ⊕</b> at the right end of the address bar, or <b>⋮ → Cast, save and share → Install page as app</b>.</p>'}`);
+}
+function openInstalled(){
+  if (isAndroid) { location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;end`; return; }
+  modal(`<h2><span>Open the app</span><button data-m="close">✕</button></h2>
+    <p>Munafa Manager is already installed on this computer. Open it from the <b>Start menu / Desktop / Taskbar</b>,
+    or click the <b>"Open in app" ⧉</b> icon at the right end of the address bar.</p>`);
+}
+function showOpenBar(){ bar('✅ Munafa Manager app is installed on this device', 'Open app', openInstalled); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; localStorage.removeItem('mm_installed');
+  bar('📲 Install Munafa Manager app – opens like an app, works offline', 'Install', doInstall); render(); });
+addEventListener('appinstalled', () => { localStorage.setItem('mm_installed', '1'); installEvt = null; showOpenBar(); });
+(async () => {
+  if (isStandalone) return;
+  let installed = localStorage.getItem('mm_installed') === '1';
+  try { if (navigator.getInstalledRelatedApps && (await navigator.getInstalledRelatedApps()).length) installed = true; } catch(e) {}
+  if (installed) return showOpenBar();
+  setTimeout(() => { if (!installEvt && $('#instBar').classList.contains('hide')) bar('📲 Install Munafa Manager on this device', 'How to install', doInstall); }, 2500);
+})();
 function vSettings(){
   const p = S.profile || {};
   $('#main').innerHTML = `
@@ -701,7 +744,7 @@ function vSettings(){
     <p class="small mut">App asks PIN on every open and after ${LOCK_AFTER_MS / 60000} min in background.</p></div>
   <div class="card"><h3>Backup</h3><p class="small mut">Your data is saved in the cloud under your Google ID. Reinstalling or a new phone brings everything back after sign-in. Extra copy:</p>
     <div class="btns"><button class="btn sm" data-act="bkx">⬇ Excel backup</button><button class="btn sm sec" data-act="bkj">⬇ JSON backup</button></div></div>
-  ${installEvt ? `<div class="card"><h3>Install</h3><button class="btn" data-act="install">📲 Install Munafa Manager</button></div>` : ''}
+  ${isStandalone ? '' : `<div class="card"><h3>Install</h3><button class="btn" data-act="install">📲 Install Munafa Manager</button></div>`}
   <div class="card small mut">Munafa Manager v${APP_VER} · ${accs().length} accounts · ${ents().length} entries · ${navigator.onLine ? 'Online' : 'Offline'}</div>`;
 }
 function pinForm(){
@@ -908,7 +951,7 @@ $('#main').onclick = e => {
     sname: () => { const n = $('#stN').value.trim(); if (!n) return toast('Enter name'); S.profile.name = n; setDoc(profRef(), { name:n }, { merge:true }).catch(er => toast(er.message)); toast('Name saved ✓'); },
     cpin: pinForm, lock: lockScreen, signout: () => doSignOut(),
     bkx: () => backup('xlsx'), bkj: () => backup('json'),
-    install: async () => { installEvt?.prompt(); installEvt = null; render(); },
+    install: doInstall,
     rt: () => { S.rTab = b.dataset.t; S.rMonth = null; render(); },
     xp: () => exportRep(S.reps[+b.dataset.r], b.dataset.k, !!b.dataset.s)
   };
