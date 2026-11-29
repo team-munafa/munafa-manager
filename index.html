@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <title>Munafa Manager</title>
+<!-- ===== Link preview (WhatsApp / Facebook / LinkedIn / Telegram) – EDIT text here ===== -->
+<meta name="description" content="Income, expense & accounts app – phone + laptop, real-time sync, bank, cards, debtors, reports, PDF/Excel.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Munafa Manager">
+<meta property="og:title" content="Munafa Manager – Income, Expense & Accounts">
+<meta property="og:description" content="Phone + laptop, real-time sync. Bank, cards, debtors, reports, PDF/Excel export. Works offline.">
+<meta property="og:url" content="https://team-munafa.github.io/munafa-manager/">
+<meta property="og:image" content="https://team-munafa.github.io/munafa-manager/og-image.png">
+<meta property="og:image:secure_url" content="https://team-munafa.github.io/munafa-manager/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Munafa Manager app">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Munafa Manager – Income, Expense & Accounts">
+<meta name="twitter:image" content="https://team-munafa.github.io/munafa-manager/og-image.png">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -194,6 +210,7 @@ body.hasbar{padding-top:48px}
     <div class="sh-dt"><input type="date" id="eDate"><input type="time" id="eTime"></div>
     <div class="sh-ac"><button id="eAccBtn">Account</button><span id="eArrow">→</span><button id="eTgtBtn">Select</button></div>
     <input id="eDesc" placeholder="Description (optional)" maxlength="200" autocomplete="off">
+    <div class="sh-dt" id="eDueRow"><input type="date" id="eDue" title="Due date" aria-label="Due date"><label style="display:flex;align-items:center;gap:6px;padding:0 10px;font-size:14px;white-space:nowrap;border-left:1px solid var(--bd)"><input type="checkbox" id="eSet" style="width:auto"> <span id="eSetLbl">Received</span></label></div>
     <div class="sh-amt"><input id="eAmt" placeholder="0" autocomplete="off"><button id="eSave" class="save">— EXPENSE</button></div>
   </div>
   <div id="eTabs" class="etabs"></div>
@@ -226,7 +243,7 @@ const firebaseConfig = {
   appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
 };
 /* ===== EDIT: settings ===== */
-const APP_VER = '1.4';
+const APP_VER = '1.6';
 const BOOK = 'main';                    // book id (more books later)
 const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
 const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
@@ -262,6 +279,7 @@ const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
 const fyY = s => { const [y, m] = s.split('-').map(Number); return m >= 4 ? y : y - 1; };
 const fyLbl = y => `FY ${y}-${String(y+1).slice(2)}`;
 const fyRange = y => [`${y}-04-01`, `${y+1}-03-31`];
+const fyRangeC = y => { const [a, b] = fyRange(y), t = today(); return [a, b > t ? t : b]; };   // current FY ends today (no future dates)
 const isTouch = matchMedia('(pointer:coarse)').matches;
 const show = (id, on=true) => $('#'+id).classList.toggle('hide', !on);
 function screen(id){ ['boot','login','setup','lock','app'].forEach(x => show(x, x === id)); if (id !== 'app') { closeSheet(); closeModal(); } }
@@ -276,9 +294,13 @@ const TL = { BANK:'Bank Accounts', CASH:'Cash', CARD:'Credit Cards', ASSET:'Othe
 const T1 = { BANK:'Bank', CASH:'Cash', CARD:'Card', ASSET:'Other Asset', DEBTOR:'Debtor', CREDITOR:'Creditor', INCOME:'Income', EXPENSE:'Expense' };
 const MONEY = ['BANK','CASH','CARD'], SRC = [...MONEY, 'ASSET'], PARTY = ['DEBTOR','CREDITOR'], CATS = ['INCOME','EXPENSE'], ALLT = [...SRC, ...PARTY, ...CATS];
 const ETYPES = ['EXPENSE','INCOME','PAYMENT','COLLECTION','TRANSFER'];
-const INTYPES = ['INCOME','COLLECTION'];
-const TGT = { EXPENSE:['EXPENSE'], INCOME:['INCOME'], PAYMENT:PARTY, COLLECTION:PARTY, TRANSFER:SRC };
-const TGTLBL = { EXPENSE:'Select expense category', INCOME:'Select income category', PAYMENT:'Select party', COLLECTION:'Select party', TRANSFER:'Select account' };
+const PTYPES = ['SALE','PURCHASE'];                       // entries made from a Debtor / Creditor page
+const INTYPES = ['INCOME','COLLECTION','SALE'];
+const DUETYPES = ['PAYMENT','COLLECTION','SALE','PURCHASE'];   // entries with a party → can carry a due date
+const isInc = e => e.type === 'INCOME' || e.type === 'SALE';
+const isExp = e => e.type === 'EXPENSE' || e.type === 'PURCHASE';
+const TGT = { EXPENSE:['EXPENSE'], INCOME:['INCOME'], PAYMENT:PARTY, COLLECTION:PARTY, TRANSFER:SRC, SALE:['INCOME'], PURCHASE:['EXPENSE'] };
+const TGTLBL = { EXPENSE:'Select expense category', INCOME:'Select income category', PAYMENT:'Select party', COLLECTION:'Select party', TRANSFER:'Select account', SALE:'Select income category', PURCHASE:'Select expense category' };
 const DEF_SIDE = { ASSET:'Dr', BANK:'Dr', CASH:'Dr', CARD:'Cr', DEBTOR:'Dr', CREDITOR:'Cr' };
 const SIDE_OPTS = { ASSET:[['Dr','Asset value / receivable'],['Cr','Negative']], BANK:[['Dr','Balance in account'],['Cr','Overdraft (negative)']], CASH:[['Dr','Cash in hand'],['Cr','Negative']],
   CARD:[['Cr','Amount due on card'],['Dr','Credit balance on card']], DEBTOR:[['Dr','Receivable (they owe me)'],['Cr','Payable (I owe them)']],
@@ -332,6 +354,10 @@ function cardStatus(a){
   return { billS, dueS, stmt, pending, unbilled: r2(Math.max(0, now - pending)), days, nextBillS:isoD(nb), nextDueS:isoD(nd) };
 }
 const dueTxt = s => s.pending <= 0 ? '✅ Bill paid' : s.days < 0 ? `🔴 Overdue by ${-s.days} day${s.days === -1 ? '' : 's'}` : s.days === 0 ? '🔴 Due TODAY' : `${s.days <= 3 ? '🔴' : s.days <= 7 ? '🟡' : '🟢'} ${s.days} day${s.days === 1 ? '' : 's'} left`;
+const daysTo = d => Math.round((new Date(d + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
+const dayTxt = n => n < 0 ? `🔴 Overdue by ${-n} day${n === -1 ? '' : 's'}` : n === 0 ? '🔴 Due TODAY' : `${n <= 3 ? '🔴' : n <= 7 ? '🟡' : '🟢'} ${n} day${n === 1 ? '' : 's'} left`;
+const PARTY_REMIND_DAYS = 2;   // EDIT: debtor/creditor reminders show this many days before due date
+const CARD_REMIND_DAYS = 7;    // EDIT: credit card reminders show this many days before due date
 const drcrS = b => fmt(Math.abs(b)) + (r2(b) >= 0 ? ' Dr' : ' Cr');
 
 /* ---------- Sync (downloads only NEW/CHANGED records = stays in free limit) ---------- */
@@ -488,8 +514,8 @@ $('#ov').onclick = e => { if (e.target.id === 'ov') return closeModal(); const b
 function vHome(){
   const t = today(), m = t.slice(0, 7); let ti = 0, te = 0, mi = 0, me = 0;
   for (const e of ents()) {
-    if (e.type === 'INCOME') { if (e.date === t) ti += e.amount; if (e.date.startsWith(m)) mi += e.amount; }
-    else if (e.type === 'EXPENSE') { if (e.date === t) te += e.amount; if (e.date.startsWith(m)) me += e.amount; }
+    if (isInc(e)) { if (e.date === t) ti += e.amount; if (e.date.startsWith(m)) mi += e.amount; }
+    else if (isExp(e)) { if (e.date === t) te += e.amount; if (e.date.startsWith(m)) me += e.amount; }
   }
   const B = balances(); let cash = 0; accs(['BANK','CASH']).forEach(a => cash += B.get(a.id) || 0);
   const grp = t => { const l = accs([t]); if (!l.length) return '';
@@ -507,7 +533,7 @@ function vHome(){
     <div class="stat"><span class="small mut">Bank + Cash</span><b>₹${fmt(cash)}</b></div>
   </div>
   ${accs(MONEY).length ? '' : `<div class="card empty">👋 Start by adding your bank accounts, cards and parties.<br><br><button class="btn" data-act="gomasters">Go to Masters</button></div>`}
-  ${cardAlerts()}
+  ${cardAlerts()}${entryDues()}${partyAlerts()}
   <div class="homecols">
     <div>${SRC.map(grp).join('')}${PARTY.map(grp).join('')}</div>
     <div class="card"><h3><span>Recent entries</span><span class="link" data-act="daybook" style="cursor:pointer">Day book ›</span></h3>
@@ -515,11 +541,30 @@ function vHome(){
   </div>`;
 }
 function cardAlerts(){
-  const l = accs(['CARD']).map(a => [a, cardStatus(a)]).filter(([, s]) => s && s.pending > 0);
+  const l = accs(['CARD']).map(a => [a, cardStatus(a)]).filter(([, s]) => s && s.pending > 0 && s.days <= CARD_REMIND_DAYS);
   if (!l.length) return '';
   return `<div class="card" style="border-left:4px solid var(--red)"><h3><span>💳 Credit card payments pending</span></h3>${l.map(([a, s]) =>
     `<div class="row cl" data-acc="${a.id}"><div><div class="nm">${esc(a.name)}</div><div class="small mut">Bill ${dmy(s.billS)} · Due ${dmy(s.dueS)} · ${dueTxt(s)}</div></div>
      <div class="r"><div class="out" style="font-weight:700">₹${fmt(s.pending)}</div><div class="small mut">of bill ₹${fmt(s.stmt)}</div></div></div>`).join('')}</div>`;
+}
+const partyOf = e => PTYPES.includes(e.type) ? e.acc : e.target;
+function entryDues(){   // entry-wise reminders: sale, purchase, loan given / taken – until marked received / paid
+  const l = ents().filter(e => e.dueDate && !e.settled && DUETYPES.includes(e.type) && daysTo(e.dueDate) <= PARTY_REMIND_DAYS)
+    .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+  if (!l.length) return '';
+  return `<div class="card" style="border-left:4px solid #f59e0b"><h3><span>📅 Payments due (entry-wise)</span></h3>${l.map(e => { const p = partyOf(e), recv = dc(e).dr === p;
+    return `<div class="row"><div data-acc="${p}" style="cursor:pointer"><div class="nm">${esc(nm(p))}</div><div class="small mut">${e.type} ${dmy(e.date)}${e.desc ? ' · ' + esc(e.desc) : ''}<br>Due ${dmy(e.dueDate)} · ${dayTxt(daysTo(e.dueDate))}</div></div>
+     <div class="r"><div class="${recv ? 'in' : 'out'}" style="font-weight:700">${recv ? 'To receive' : 'To pay'} ₹${fmt(e.amount)}</div>
+     <button class="btn sm sec" style="margin-top:4px" data-act="settle" data-id="${e.id}">✓ ${recv ? 'Received' : 'Paid'}</button></div></div>`; }).join('')}</div>`;
+}
+function partyAlerts(){
+  const B = balances();
+  const l = accs(PARTY).filter(a => a.dueDate && r2(B.get(a.id) || 0) !== 0 && daysTo(a.dueDate) <= PARTY_REMIND_DAYS)
+    .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+  if (!l.length) return '';
+  return `<div class="card" style="border-left:4px solid #f59e0b"><h3><span>📅 Opening balance due</span></h3>${l.map(a => { const b = r2(B.get(a.id) || 0);
+    return `<div class="row cl" data-acc="${a.id}"><div><div class="nm">${esc(a.name)}</div><div class="small mut">${T1[a.type]} · Due ${dmy(a.dueDate)} · ${dayTxt(daysTo(a.dueDate))}</div></div>
+     <div class="r"><div class="${b > 0 ? 'in' : 'out'}" style="font-weight:700">${b > 0 ? 'To receive' : 'To pay'} ₹${fmt(Math.abs(b))}</div></div></div>`; }).join('')}</div>`;
 }
 function entRow(e, viewId, run, showAcc){
   const { dr } = dc(e); const s = dr === viewId ? 1 : -1;
@@ -530,7 +575,7 @@ function entRow(e, viewId, run, showAcc){
   return `<div class="row cl ent" data-eid="${e.id}"><div>
      <div class="tp ${s > 0 ? 'in' : 'out'}">${lbl} <span class="mut" style="font-weight:400">${when} ${e.time || ''}</span></div>
      <div class="nm">${showAcc ? esc(nm(e.acc)) + ' → ' : ''}${esc(nm(showAcc ? e.target : other))}</div>
-     ${e.desc ? `<div class="mut small">${esc(e.desc)}</div>` : ''}</div>
+     ${e.desc ? `<div class="mut small">${esc(e.desc)}</div>` : ''}${e.dueDate && DUETYPES.includes(e.type) ? `<div class="small">${e.settled ? '✅ Settled' : 'Due ' + dmy(e.dueDate) + ' · ' + dayTxt(daysTo(e.dueDate))}</div>` : ''}</div>
    <div class="r"><div class="amt ${s > 0 ? 'in' : 'out'}">${s > 0 ? '+' : '−'}${fmt(e.amount)}</div>
      ${run != null && va ? `<div class="small mut">Bal ${balTxt(va, run).t}</div>` : ''}</div></div>`;
 }
@@ -547,9 +592,10 @@ function vAccount(){
   $('#main').innerHTML = `<div class="card"><div class="acchead">
     <div><div class="mut small">${T1[a.type]}${a.phone ? ' · ' + esc(a.phone) : ''}</div><div class="big ${x.c}">${x.t}</div>
       ${(cs => cs ? `<div class="small" style="margin-top:4px">${cs.stmt > 0 ? `Last bill ${dmy(cs.billS)}: ₹${fmt(cs.stmt)} · Due ${dmy(cs.dueS)} · <b>Pending ₹${fmt(cs.pending)}</b> · ${dueTxt(cs)}<br>` : ''}<span class="mut">Next bill ${dmy(cs.nextBillS)} (due ${dmy(cs.nextDueS)}) · Unbilled so far: ₹${fmt(cs.unbilled)}</span></div>`
-        : a.type === 'CARD' ? `<div class="small mut" style="margin-top:4px">Tip: add bill date &amp; due date in Masters → Edit for payment reminders</div>` : '')(cardStatus(a))}</div>
+        : a.type === 'CARD' ? `<div class="small mut" style="margin-top:4px">Tip: add bill date &amp; due date in Masters → Edit for payment reminders</div>` : '')(cardStatus(a))}
+      ${isP ? (a.dueDate ? `<div class="small" style="margin-top:4px">Due date ${dmy(a.dueDate)} · ${r2(run) ? dayTxt(daysTo(a.dueDate)) : '✅ Settled'}</div>` : `<div class="small mut" style="margin-top:4px">Tip: add a due date in Masters → Edit for reminders</div>`) : ''}</div>
     <div class="btns">
-      ${isP ? `<button class="btn sm" data-act="pcol">＋ Received</button><button class="btn sm red" data-act="ppay">− Paid / Given</button>`
+      ${isP ? `<button class="btn sm" data-act="psale">＋ Sale</button><button class="btn sm red" data-act="ppur">＋ Purchase</button><button class="btn sm" data-act="pcol">＋ Received</button><button class="btn sm red" data-act="ppay">− Paid / Given</button>`
             : `<button class="btn sm" data-act="anew">＋ New entry</button>`}
       <button class="btn sm sec" data-act="aledger">📄 Ledger / Export</button>
     </div></div></div>
@@ -560,9 +606,11 @@ function vAccount(){
 /* ===================== ENTRY SHEET ===================== */
 const lastAcc = () => { const l = localStorage.getItem('mm_lastacc'); return acc(l) && !acc(l).deleted && SRC.includes(acc(l).type) ? l : (accs(['BANK'])[0] || accs(MONEY)[0])?.id; };
 function openSheet(o = {}){
-  if (!accs(MONEY).length) { toast('First add a Bank / Cash / Card account'); return go('masters'); }
   const e = o.id ? S.entries.get(o.id) : null;
-  S.e = e ? { id:e.id, acc:e.acc, type:e.type, target:e.target } : { id:null, acc:o.acc || lastAcc(), type:o.type || 'EXPENSE', target:o.target || null };
+  const pAcc = o.acc && PARTY.includes(acc(o.acc)?.type);
+  if (!e && !pAcc && !accs(MONEY).length) { toast('First add a Bank / Cash / Card account'); return go('masters'); }
+  S.e = e ? { id:e.id, acc:e.acc, type:e.type, target:e.target } : { id:null, acc:o.acc || lastAcc(), type:o.type || (pAcc ? 'SALE' : 'EXPENSE'), target:o.target || null };
+  $('#eDue').value = e ? (e.dueDate || '') : ''; $('#eSet').checked = !!(e && e.settled);
   $('#eDate').value = e ? e.date : today(); $('#eTime').value = e ? (e.time || '') : nowT();
   $('#eDesc').value = e ? (e.desc || '') : ''; $('#eAmt').value = e ? String(e.amount) : '';
   S.dateTouched = !!e;
@@ -578,9 +626,16 @@ function paintSheet(){
   $('#eArrow').textContent = INTYPES.includes(t) ? '←' : '→';
   $('#eTgtBtn').textContent = S.e.target ? nm(S.e.target) : TGTLBL[t];
   $('#eSave').textContent = (S.e.id ? 'UPDATE ' : (INTYPES.includes(t) ? '+ ' : out ? '— ' : '⇄ ')) + t;
-  $('#eTabs').innerHTML = ETYPES.map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${x}</button>`).join('');
+  const party = DUETYPES.includes(t);
+  show('eDueRow', party);
+  const pid = party ? (PTYPES.includes(t) ? S.e.acc : S.e.target) : null;
+  const recv = ['SALE','PAYMENT'].includes(t);   // party owes me → I will receive
+  $('#eSetLbl').textContent = recv ? 'Received' : 'Paid';
+  $('#eDue').title = (recv ? 'Date to receive from ' : 'Date to pay to ') + (pid ? nm(pid) : 'party');
+  $('#eTabs').innerHTML = tabsFor(S.e.acc).map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${x}</button>`).join('');
   show('eDel', !!S.e.id);
 }
+const tabsFor = id => PARTY.includes(acc(id)?.type) ? PTYPES : ETYPES;
 $('#eTabs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (!t) return;
   S.e.type = t; if (S.e.target && !TGT[t].includes(acc(S.e.target)?.type)) S.e.target = null; paintSheet(); };
 $('#shClose').onclick = closeSheet;
@@ -605,16 +660,18 @@ function calc(s){
 function saveEntry(){
   const amt = calc($('#eAmt').value);
   if (!(amt > 0)) return toast('Enter a valid amount');
-  if (!S.e.acc || !SRC.includes(acc(S.e.acc)?.type)) return toast('Select an account');
+  if (!S.e.acc || ![...SRC, ...PARTY].includes(acc(S.e.acc)?.type)) return toast('Select an account');
+  if (!tabsFor(S.e.acc).includes(S.e.type)) return toast('Choose a tab for this account');
   if (!S.e.target) { toast(TGTLBL[S.e.type]); return openPicker('target'); }
   if (S.e.acc === S.e.target) return toast('Both sides cannot be the same account');
   const data = { date: $('#eDate').value || today(), time: S.dateTouched ? ($('#eTime').value || '') : nowT(), acc:S.e.acc, type:S.e.type,
-    target:S.e.target, amount:amt, desc:$('#eDesc').value.trim(), deleted:false };
-  localStorage.setItem('mm_lastacc', S.e.acc);
+    target:S.e.target, amount:amt, desc:$('#eDesc').value.trim(), deleted:false,
+    dueDate: DUETYPES.includes(S.e.type) ? ($('#eDue').value || '') : '', settled: DUETYPES.includes(S.e.type) && $('#eSet').checked };
+  if (SRC.includes(acc(S.e.acc)?.type)) localStorage.setItem('mm_lastacc', S.e.acc);
   if (S.e.id) { put('entries', S.e.id, data); toast('Updated ✓'); closeSheet(); return; }
   data.createdAt = Date.now(); put('entries', newId('entries'), data);
   toast(`Saved ✓ ₹${fmt(amt)} ${S.e.type.toLowerCase()}`);
-  $('#eAmt').value = ''; $('#eDesc').value = ''; S.e.target = null; if (!S.dateTouched) $('#eTime').value = nowT();
+  $('#eAmt').value = ''; $('#eDesc').value = ''; $('#eDue').value = ''; $('#eSet').checked = false; S.e.target = null; if (!S.dateTouched) $('#eTime').value = nowT();
   paintSheet(); if (!isTouch) $('#eAmt').focus();
 }
 $('#eDel').onclick = () => modal(`<h2>Delete entry?</h2><p>This entry will be removed from all devices.</p>
@@ -623,7 +680,7 @@ $('#eDel').onclick = () => modal(`<h2>Delete entry?</h2><p>This entry will be re
 
 /* ----- Picker (choose account / category / party, or add new) ----- */
 function openPicker(kind){
-  const types = kind === 'acc' ? SRC : TGT[S.e.type];
+  const types = kind === 'acc' ? [...SRC, ...PARTY] : TGT[S.e.type];
   const list = accs(types).filter(a => kind === 'acc' || a.id !== S.e.acc);
   const draw = q => list.filter(a => a.name.toLowerCase().includes(q.toLowerCase()))
     .map(a => `<button data-m="pick" data-id="${a.id}"><span>${esc(a.name)}</span><span class="mut small">${T1[a.type]}</span></button>`).join('') || '<div class="empty">Nothing found</div>';
@@ -631,7 +688,8 @@ function openPicker(kind){
     <input id="pq" placeholder="Search…" autocomplete="off"><div class="plist" id="pl">${draw('')}</div>
     <div class="btns">${types.map(t => `<button class="btn sm sec" data-m="new" data-t="${t}">＋ New ${T1[t]}</button>`).join('')}</div>
     <div id="pnew" class="frm hide" style="margin-top:10px"><input id="pnm" placeholder="Name"><button class="btn" data-m="add">Add &amp; select</button></div>`, {
-    pick: b => { S.e[kind] = b.dataset.id; if (kind === 'acc' && S.e.target === b.dataset.id) S.e.target = null; closeModal(); paintSheet(); if (!isTouch) $('#eAmt').focus(); },
+    pick: b => { S.e[kind] = b.dataset.id; if (kind === 'acc' && S.e.target === b.dataset.id) S.e.target = null;
+      if (kind === 'acc' && !tabsFor(S.e.acc).includes(S.e.type)) { S.e.type = tabsFor(S.e.acc)[0]; S.e.target = null; } closeModal(); paintSheet(); if (!isTouch) $('#eAmt').focus(); },
     new: b => { S.newT = b.dataset.t; show('pnew'); $('#pnm').placeholder = 'New ' + T1[S.newT] + ' name'; $('#pnm').value = $('#pq').value; $('#pnm').focus(); },
     add: () => { const n = $('#pnm').value.trim(); if (!n) return toast('Enter a name'); if (dupName(n, S.newT)) return toast('Already exists');
       S.e[kind] = addAccount(n, S.newT); closeModal(); paintSheet(); toast(T1[S.newT] + ' added'); }
@@ -653,7 +711,7 @@ function vMasters(){
    ${list.map(a => { const x = balTxt(a, B.get(a.id) || 0);
      return `<div class="row"><div><div class="nm">${esc(a.name)}</div><div class="small mut">
        ${CATS.includes(a.type) ? '' : 'Opening: ' + (+a.opening ? fmt(a.opening) + ' (' + (SIDE_OPTS[a.type].find(s => s[0] === a.side)?.[1] || a.side) + ')' : '0') + ' · Now: '}<span class="${x.c}">${CATS.includes(a.type) ? 'Total: ' : ''}${x.t}</span>
-       · ${used.get(a.id) || 0} entries${a.type === 'CARD' && a.billDay ? ` · Bill ${a.billDay}th, Due ${a.dueDay}th` : ''}${a.phone ? ' · 📞 ' + esc(a.phone) : ''}</div></div>
+       · ${used.get(a.id) || 0} entries${a.type === 'CARD' && a.billDay ? ` · Bill ${a.billDay}th, Due ${a.dueDay}th` : ''}${PARTY.includes(a.type) && a.dueDate ? ` · Due ${dmy(a.dueDate)}` : ''}${a.phone ? ' · 📞 ' + esc(a.phone) : ''}</div></div>
        <div class="btns"><button class="btn sm sec" data-act="medit" data-id="${a.id}">Edit</button><button class="btn sm sec" style="color:var(--red);border-color:var(--red)" data-act="mdel" data-id="${a.id}">Delete</button></div></div>`; }).join('')
      || `<div class="empty">No ${TL[t]} yet.</div>`}</div>`;
   const mq = $('#mq'); mq.oninput = e => { S.mq = e.target.value; const p = e.target.selectionStart; render(); requestAnimationFrame(() => { const n = $('#mq'); if (n) { n.focus(); n.setSelectionRange(p, p); } }); };
@@ -668,18 +726,20 @@ function accForm(a){
       <label>Opening is<select id="fS">${sideSel(t)}</select></label></div>
     <div id="fCd" class="two"><label>Bill date (day of month)<select id="fB"><option value="0">–</option>${Array.from({ length:31 }, (_, i) => `<option ${+a?.billDay === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
       <label>Payment due date (day)<select id="fD"><option value="0">–</option>${Array.from({ length:31 }, (_, i) => `<option ${+a?.dueDay === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+    <label id="fDu">Opening balance due date (for reminder)<input id="fDd" type="date" value="${esc(a?.dueDate || '')}"></label>
     <label id="fPh">Mobile (for WhatsApp reminders)<input id="fP" inputmode="tel" value="${esc(a?.phone || '')}"></label>
     <button class="btn" data-m="save">Save</button></div>`, {
     save: () => { const n = $('#fN').value.trim(), tp = $('#fT').value; if (!n) return toast('Enter a name');
       if (dupName(n, tp, a?.id)) return toast('This name already exists');
       const cat = CATS.includes(tp); const op = cat ? 0 : r2($('#fO').value); if (op < 0) return toast('Opening cannot be negative – use "Opening is"');
       const d = { name:n, type:tp, opening:op, side: cat ? 'Dr' : $('#fS').value, phone: PARTY.includes(tp) ? $('#fP').value.trim() : '' };
+      if (PARTY.includes(tp)) d.dueDate = $('#fDd').value || '';
       if (tp === 'CARD') { d.billDay = +$('#fB').value; d.dueDay = +$('#fD').value; if (!d.billDay !== !d.dueDay) return toast('Select both bill date and due date'); }
-      if (a) put('accounts', a.id, d); else { const nid = addAccount(d.name, d.type, d.opening, d.side, d.phone); if (tp === 'CARD') put('accounts', nid, { billDay:d.billDay, dueDay:d.dueDay }); }
+      if (a) put('accounts', a.id, d); else { const nid = addAccount(d.name, d.type, d.opening, d.side, d.phone); if (tp === 'CARD') put('accounts', nid, { billDay:d.billDay, dueDay:d.dueDay }); if (PARTY.includes(tp) && d.dueDate) put('accounts', nid, { dueDate:d.dueDate }); }
       closeModal(); toast('Saved ✓'); }
   });
-  const upd = () => { const tp = $('#fT').value; show('fOp', !CATS.includes(tp)); show('fPh', PARTY.includes(tp)); show('fCd', tp === 'CARD'); $('#fS').innerHTML = sideSel(tp); };
-  $('#fT').onchange = upd; show('fOp', !CATS.includes(t)); show('fPh', PARTY.includes(t)); show('fCd', t === 'CARD');
+  const upd = () => { const tp = $('#fT').value; show('fOp', !CATS.includes(tp)); show('fPh', PARTY.includes(tp)); show('fDu', PARTY.includes(tp)); show('fCd', tp === 'CARD'); $('#fS').innerHTML = sideSel(tp); };
+  $('#fT').onchange = upd; show('fOp', !CATS.includes(t)); show('fPh', PARTY.includes(t)); show('fDu', PARTY.includes(t)); show('fCd', t === 'CARD');
 }
 function bulkForm(){
   const t = S.mType, cat = CATS.includes(t);
@@ -767,7 +827,7 @@ function months(from, to){ const out = []; let [y, m] = from.split('-').map(Numb
   while ((y < ty || (y === ty && m <= tm)) && out.length < 120) { out.push(`${y}-${pad(m)}`); m++; if (m > 12) { m = 1; y++; } } return out; }
 const RT = { charts:'📈 Charts', ledger:'Ledger', balances:'Balances', categories:'Category-wise', outstanding:'Outstanding', daybook:'Day Book' };
 function vReports(){
-  if (!S.rFrom) [S.rFrom, S.rTo] = fyRange(fyY(today()));
+  if (!S.rFrom) [S.rFrom, S.rTo] = fyRangeC(fyY(today()));
   const per = `${dmy(S.rFrom)} to ${dmy(S.rTo)}`; S.reps = [];
   let body = '';
   const t = S.rTab;
@@ -777,14 +837,15 @@ function vReports(){
   else if (t === 'categories') body = repBox(repCategories(per));
   else if (t === 'outstanding') body = repBox(repOutstanding());
   else body = repBox(repDaybook(per));
-  const curFy = fyList().find(y => fyRange(y)[0] === S.rFrom && fyRange(y)[1] === S.rTo);
+  const curFy = fyList().find(y => fyRangeC(y)[0] === S.rFrom && fyRangeC(y)[1] === S.rTo);
   $('#main').innerHTML = `<div class="tabs">${Object.entries(RT).map(([k, l]) => `<button data-act="rt" data-t="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div>
    <div class="pbar"><select id="rFy"><option value="">Custom dates</option>${fyList().map(y => `<option value="${y}" ${y === curFy ? 'selected' : ''}>${fyLbl(y)}</option>`).join('')}</select>
    <span class="small mut">${['balances','outstanding'].includes(t) ? 'As on' : 'From'}</span>
-   ${['balances','outstanding'].includes(t) ? '' : `<input type="date" id="rF" value="${S.rFrom}"><span class="small mut">to</span>`}<input type="date" id="rTo" value="${S.rTo}"></div>${body}`;
-  $('#rFy').onchange = e => { if (e.target.value) { [S.rFrom, S.rTo] = fyRange(+e.target.value); S.rMonth = null; render(); } };
-  if ($('#rF')) $('#rF').onchange = e => { if (e.target.value) { S.rFrom = e.target.value; S.rMonth = null; render(); } };
-  $('#rTo').onchange = e => { if (e.target.value) { S.rTo = e.target.value; S.rMonth = null; render(); } };
+   ${['balances','outstanding'].includes(t) ? '' : `<input type="date" id="rF" value="${S.rFrom}" max="${today()}"><span class="small mut">to</span>`}<input type="date" id="rTo" value="${S.rTo}" max="${today()}"></div>${body}`;
+  $('#rFy').onchange = e => { if (e.target.value) { [S.rFrom, S.rTo] = fyRangeC(+e.target.value); S.rMonth = null; render(); } };
+  const noFut = v => { if (v > today()) { toast('Future date not allowed – set to today'); return today(); } return v; };
+  if ($('#rF')) $('#rF').onchange = e => { if (e.target.value) { S.rFrom = noFut(e.target.value); S.rMonth = null; render(); } };
+  $('#rTo').onchange = e => { if (e.target.value) { S.rTo = noFut(e.target.value); S.rMonth = null; render(); } };
   if ($('#rAcc')) $('#rAcc').onchange = e => { S.rAcc = e.target.value; render(); };
   if (t === 'charts') drawCharts();
 }
@@ -827,7 +888,7 @@ function repBalances(){
 }
 function repCategories(per){
   const m = new Map(); let ti = 0, te = 0;
-  for (const e of ents()) { if (!inP(e) || !CATS.includes(e.type)) continue; m.set(e.target, (m.get(e.target) || 0) + e.amount); e.type === 'INCOME' ? ti += e.amount : te += e.amount; }
+  for (const e of ents()) { if (!inP(e) || !(isInc(e) || isExp(e))) continue; m.set(e.target, (m.get(e.target) || 0) + e.amount); isInc(e) ? ti += e.amount : te += e.amount; }
   const rows = []; for (const t of CATS) [...m].filter(([id]) => acc(id)?.type === t).sort((a, b) => b[1] - a[1])
     .forEach(([id, v]) => rows.push([T1[t], nm(id), v, r2(v * 100 / ((t === 'INCOME' ? ti : te) || 1)) + '%']));
   return { title:'Category-wise income & expense', period:per, file:'Category_report', cols:['Type','Category','Amount','Share'], num:[2,3],
@@ -836,12 +897,12 @@ function repCategories(per){
 function repOutstanding(){
   const B = balances(S.rTo); let tr = 0, tp = 0; const rows = [], wa = [];
   for (const a of accs(PARTY)) { const b = r2(B.get(a.id) || 0); if (!b) continue; b > 0 ? tr += b : tp -= b;
-    rows.push([a.name, T1[a.type], b > 0 ? b : '', b < 0 ? -b : '', a.phone || '']);
+    rows.push([a.name, T1[a.type], b > 0 ? b : '', b < 0 ? -b : '', a.dueDate ? dmy(a.dueDate) + (daysTo(a.dueDate) < 0 ? ' (overdue)' : '') : '', a.phone || '']);
     let ph = (a.phone || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
     const msg = b > 0 ? `Dear ${a.name}, as per my records ₹${fmt(b)} is outstanding from you as on ${dmy(S.rTo)}. Kindly arrange payment. - ${S.profile.name}` : `Dear ${a.name}, as per my records ₹${fmt(-b)} is payable to you as on ${dmy(S.rTo)}. - ${S.profile.name}`;
     wa.push(`<a class="link small" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}">WhatsApp</a>`); }
-  return { title:'Debtors / Creditors outstanding', period:'As on ' + dmy(S.rTo), file:'Outstanding', cols:['Party','Type','Receivable','Payable','Mobile'], num:[2,3], rows, wa,
-    foot:[['Total', '', tr, tp, ''], ['Net receivable / (payable)', '', r2(tr - tp), '', '']] };
+  return { title:'Debtors / Creditors outstanding', period:'As on ' + dmy(S.rTo), file:'Outstanding', cols:['Party','Type','Receivable','Payable','Due date','Mobile'], num:[2,3], rows, wa,
+    foot:[['Total', '', tr, tp, '', ''], ['Net receivable / (payable)', '', r2(tr - tp), '', '', '']] };
 }
 const dayRows = list => list.map(e => [dmy(e.date), e.time || '', e.type, nm(e.acc), nm(e.target), e.desc || '', e.amount]);
 function repDaybook(per){
@@ -852,7 +913,7 @@ function monthData(){
   const ms = months(S.rFrom, S.rTo), idx = new Map(ms.map((m, i) => [m, i]));
   const d = { ms, inc:ms.map(() => 0), exp:ms.map(() => 0), fin:ms.map(() => 0), fout:ms.map(() => 0) };
   for (const e of ents()) { if (!inP(e)) continue; const i = idx.get(e.date.slice(0, 7)); if (i == null) continue;
-    if (e.type === 'INCOME') d.inc[i] += e.amount; else if (e.type === 'EXPENSE') d.exp[i] += e.amount;
+    if (isInc(e)) d.inc[i] += e.amount; else if (isExp(e)) d.exp[i] += e.amount;
     const f = flow(e); if (f > 0) d.fin[i] += f; else d.fout[i] -= f; }
   return d;
 }
@@ -863,7 +924,7 @@ function repCharts(per){
   const sum = k => r2(d[k].reduce((a, b) => a + b, 0));
   let html = `<div class="card"><h3><span>Income vs Expense (month-wise)</span><span class="mut" style="text-transform:none">tap a month for entries</span></h3><div class="chartbox"><canvas id="ch1"></canvas></div></div>
    <div class="card"><h3><span>Cash inflow vs outflow (Bank + Cash)</span><span class="mut" style="text-transform:none">tap a month for entries</span></h3><div class="chartbox"><canvas id="ch2"></canvas></div></div>`;
-  if (S.rMonth) { const { m, k } = S.rMonth; const l = ents().filter(e => e.date.startsWith(m) && inP(e) && (k === 'ie' ? CATS.includes(e.type) : flow(e) !== 0));
+  if (S.rMonth) { const { m, k } = S.rMonth; const l = ents().filter(e => e.date.startsWith(m) && inP(e) && (k === 'ie' ? (isInc(e) || isExp(e)) : flow(e) !== 0));
     html += repBox({ title:`${k === 'ie' ? 'Income & expense' : 'Cash flow'} entries – ${mLbl(m)}`, period:per, file:`Entries_${m}`,
       cols:['Date','Time','Type','Account','Against','Description','Amount'], num:[6], rows: dayRows(l).map((r, i) => { if (k === 'cash') r[6] = flow(l[i]); return r; }) }); }
   html += repBox({ title:'Month-wise summary', period:per, file:'Monthly_summary', cols:['Month','Income','Expense','Net','Cash inflow','Cash outflow','Net flow'], num:[1,2,3,4,5,6], rows,
@@ -922,12 +983,12 @@ async function backup(kind){
   try { await loadScript(LIB.xlsx); } catch(e) { return toast(e.message); }
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Name','Type','Opening','Opening side','Mobile'], ...A.map(a => [a.name, T1[a.type], +a.opening || 0, a.side, a.phone || ''])]), 'Accounts');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date','Time','Type','Account','Against','Description','Amount'], ...E.map(e => [e.date, e.time || '', e.type, nm(e.acc), nm(e.target), e.desc || '', e.amount])]), 'Entries');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date','Time','Type','Account','Against','Description','Amount','Due date','Settled'], ...E.map(e => [e.date, e.time || '', e.type, nm(e.acc), nm(e.target), e.desc || '', e.amount, e.dueDate || '', e.settled ? 'Yes' : ''])]), 'Entries');
   deliver(new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `MunafaManager_backup_${today()}.xlsx`);
 }
 
 /* ---------- Click actions (all screens) ---------- */
-$('#fab').onclick = () => openSheet(S.view === 'account' && SRC.includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
+$('#fab').onclick = () => openSheet(S.view === 'account' && [...SRC, ...PARTY].includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
 $('#main').onclick = e => {
   const ea = e.target.closest('[data-acc]'); if (ea) { history.pushState({ a:1 }, ''); return go('account', ea.dataset.acc); }
   const ee = e.target.closest('[data-eid]'); if (ee) return openSheet({ id:ee.dataset.eid });
@@ -938,6 +999,9 @@ $('#main').onclick = e => {
     anew: () => openSheet({ acc:S.accId }),
     pcol: () => openSheet({ type:'COLLECTION', target:S.accId }),
     ppay: () => openSheet({ type:'PAYMENT', target:S.accId }),
+    psale: () => openSheet({ acc:S.accId, type:'SALE' }),
+    ppur: () => openSheet({ acc:S.accId, type:'PURCHASE' }),
+    settle: () => { const x = S.entries.get(id); if (!x) return; put('entries', id, { settled:true }); toast('Marked ' + (dc(x).dr === (PTYPES.includes(x.type) ? x.acc : x.target) ? 'received' : 'paid') + ' ✓'); },
     aledger: () => { S.rTab = 'ledger'; S.rAcc = S.accId; go('reports'); },
     more: () => { S.showN += 300; render(); },
     mt: () => { S.mType = b.dataset.t; S.mq = ''; render(); },
