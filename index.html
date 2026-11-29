@@ -243,7 +243,7 @@ const firebaseConfig = {
   appId: "1:845258985120:web:b3fca7cc0a022c43f0c3c5"
 };
 /* ===== EDIT: settings ===== */
-const APP_VER = '1.6';
+const APP_VER = '1.7';
 const BOOK = 'main';                    // book id (more books later)
 const LOCK_AFTER_MS = 2 * 60 * 1000;    // ask PIN again after 2 min in background
 const MAX_PIN_TRIES = 5;                // wrong PINs before forced sign-out
@@ -312,6 +312,8 @@ const DEFAULTS = { CASH:['Cash in Hand'],
 /* ---------- Data access ---------- */
 const acc = id => S.accounts.get(id);
 const nm = id => acc(id)?.name ?? '(deleted)';
+const accsH = types => [...S.accounts.values()].filter(a => a.name && (!types || types.includes(a.type))).sort((a,b) => (a.deleted - b.deleted) || a.name.localeCompare(b.name));  // incl. deleted – for history
+const nmD = a => a.name + (a.deleted ? ' (deleted)' : '');
 const accs = types => [...S.accounts.values()].filter(a => !a.deleted && (!types || types.includes(a.type))).sort((a,b) => a.name.localeCompare(b.name));
 const sk = e => `${e.date} ${e.time || '00:00'} ${String(e.createdAt || 0).padStart(15,'0')}`;
 let entCache = null;
@@ -517,7 +519,7 @@ function vHome(){
     if (isInc(e)) { if (e.date === t) ti += e.amount; if (e.date.startsWith(m)) mi += e.amount; }
     else if (isExp(e)) { if (e.date === t) te += e.amount; if (e.date.startsWith(m)) me += e.amount; }
   }
-  const B = balances(); let cash = 0; accs(['BANK','CASH']).forEach(a => cash += B.get(a.id) || 0);
+  const B = balances(); let cash = 0; accsH(['BANK','CASH']).forEach(a => cash += B.get(a.id) || 0);
   const grp = t => { const l = accs([t]); if (!l.length) return '';
     let tot = 0; const rows = l.map(a => { const b = B.get(a.id) || 0; tot += b; const x = balTxt(a, b);
       return `<div class="row cl" data-acc="${a.id}"><span class="nm">${esc(a.name)}</span><span class="r ${x.c}">${x.t}</span></div>`; }).join('');
@@ -557,6 +559,16 @@ function entryDues(){   // entry-wise reminders: sale, purchase, loan given / ta
      <div class="r"><div class="${recv ? 'in' : 'out'}" style="font-weight:700">${recv ? 'To receive' : 'To pay'} ₹${fmt(e.amount)}</div>
      <button class="btn sm sec" style="margin-top:4px" data-act="settle" data-id="${e.id}">✓ ${recv ? 'Received' : 'Paid'}</button></div></div>`; }).join('')}</div>`;
 }
+function partyReminder(a){
+  const b = r2(balances().get(a.id) || 0);
+  const due = ents().filter(e => partyOf(e) === a.id && DUETYPES.includes(e.type) && e.dueDate && !e.settled);
+  const lines = due.map(e => `• ${dmy(e.date)} ${e.type.toLowerCase()}${e.desc ? ' (' + e.desc + ')' : ''}: ₹${fmt(e.amount)} – due ${dmy(e.dueDate)}`).join('\n');
+  const msg = `Dear ${a.name},\n` + (b > 0 ? `Gentle reminder: ₹${fmt(b)} is outstanding from you as on ${dmy(today())}.` : b < 0 ? `As per my records ₹${fmt(-b)} is payable to you as on ${dmy(today())}.` : `Your account is settled as on ${dmy(today())}. Thank you.`)
+    + (lines ? `\n\nDue details:\n${lines}` : '') + (b > 0 ? `\n\nKindly arrange the payment.` : '') + `\n\nRegards,\n${S.profile?.name || ''}`;
+  let ph = (a.phone || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
+  if (!ph) toast('No mobile saved – choose the contact in WhatsApp');
+  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+}
 function partyAlerts(){
   const B = balances();
   const l = accs(PARTY).filter(a => a.dueDate && r2(B.get(a.id) || 0) !== 0 && daysTo(a.dueDate) <= PARTY_REMIND_DAYS)
@@ -582,7 +594,7 @@ function entRow(e, viewId, run, showAcc){
 
 /* ===================== ACCOUNT VIEW ===================== */
 function vAccount(){
-  const a = acc(S.accId); if (!a || a.deleted) return go('home');
+  const a = acc(S.accId); if (!a) return go('home');
   let run = opn(a); const list = [];
   for (const e of ents()) if (e.acc === a.id || e.target === a.id) { run += (dc(e).dr === a.id ? 1 : -1) * e.amount; list.push([e, run]); }
   const x = balTxt(a, run); const shown = list.slice(-S.showN).reverse();
@@ -595,9 +607,12 @@ function vAccount(){
         : a.type === 'CARD' ? `<div class="small mut" style="margin-top:4px">Tip: add bill date &amp; due date in Masters → Edit for payment reminders</div>` : '')(cardStatus(a))}
       ${isP ? (a.dueDate ? `<div class="small" style="margin-top:4px">Due date ${dmy(a.dueDate)} · ${r2(run) ? dayTxt(daysTo(a.dueDate)) : '✅ Settled'}</div>` : `<div class="small mut" style="margin-top:4px">Tip: add a due date in Masters → Edit for reminders</div>`) : ''}</div>
     <div class="btns">
+      ${a.deleted ? `<div class="small" style="color:var(--red);width:100%">🗑 Deleted on ${a.deletedAt ? dmy(new Date(a.deletedAt).toISOString().slice(0,10)) : '-'} – history kept, read-only.</div><button class="btn sm" data-act="mrestore" data-id="${a.id}">↩ Restore</button>` : `
       ${isP ? `<button class="btn sm" data-act="psale">＋ Sale</button><button class="btn sm red" data-act="ppur">＋ Purchase</button><button class="btn sm" data-act="pcol">＋ Received</button><button class="btn sm red" data-act="ppay">− Paid / Given</button>`
-            : `<button class="btn sm" data-act="anew">＋ New entry</button>`}
+            : `<button class="btn sm" data-act="anew">＋ New entry</button>`}`}
       <button class="btn sm sec" data-act="aledger">📄 Ledger / Export</button>
+      ${isP ? `<button class="btn sm sec" data-act="pstmt">📤 Send statement (PDF)</button><button class="btn sm sec" data-act="premind">🔔 WhatsApp reminder</button>` : ''}
+      ${a.deleted ? '' : `<button class="btn sm sec" data-act="medit" data-id="${a.id}">✏️ Edit</button><button class="btn sm sec" style="color:var(--red);border-color:var(--red)" data-act="mdel" data-id="${a.id}">🗑 Delete</button>`}
     </div></div></div>
   <div class="card">${rows || '<div class="empty">No entries in this account yet.</div>'}
    ${list.length > S.showN ? `<div style="text-align:center;padding:10px"><button class="btn sm sec" data-act="more">Show older entries</button></div>` : ''}</div>`;
@@ -713,7 +728,9 @@ function vMasters(){
        ${CATS.includes(a.type) ? '' : 'Opening: ' + (+a.opening ? fmt(a.opening) + ' (' + (SIDE_OPTS[a.type].find(s => s[0] === a.side)?.[1] || a.side) + ')' : '0') + ' · Now: '}<span class="${x.c}">${CATS.includes(a.type) ? 'Total: ' : ''}${x.t}</span>
        · ${used.get(a.id) || 0} entries${a.type === 'CARD' && a.billDay ? ` · Bill ${a.billDay}th, Due ${a.dueDay}th` : ''}${PARTY.includes(a.type) && a.dueDate ? ` · Due ${dmy(a.dueDate)}` : ''}${a.phone ? ' · 📞 ' + esc(a.phone) : ''}</div></div>
        <div class="btns"><button class="btn sm sec" data-act="medit" data-id="${a.id}">Edit</button><button class="btn sm sec" style="color:var(--red);border-color:var(--red)" data-act="mdel" data-id="${a.id}">Delete</button></div></div>`; }).join('')
-     || `<div class="empty">No ${TL[t]} yet.</div>`}</div>`;
+     || `<div class="empty">No ${TL[t]} yet.</div>`}
+   ${(dl => dl.length ? `<details style="margin-top:12px"><summary class="small mut" style="cursor:pointer">🗑 Deleted (${dl.length}) – history kept</summary>${dl.map(a =>
+     `<div class="row"><div class="nm mut cl" data-acc="${a.id}" style="cursor:pointer">${esc(a.name)}</div><button class="btn sm sec" data-act="mrestore" data-id="${a.id}">↩ Restore</button></div>`).join('')}</details>` : '')(accsH([t]).filter(a => a.deleted))}</div>`;
   const mq = $('#mq'); mq.oninput = e => { S.mq = e.target.value; const p = e.target.selectionStart; render(); requestAnimationFrame(() => { const n = $('#mq'); if (n) { n.focus(); n.setSelectionRange(p, p); } }); };
 }
 function accForm(a){
@@ -847,6 +864,7 @@ function vReports(){
   if ($('#rF')) $('#rF').onchange = e => { if (e.target.value) { S.rFrom = noFut(e.target.value); S.rMonth = null; render(); } };
   $('#rTo').onchange = e => { if (e.target.value) { S.rTo = noFut(e.target.value); S.rMonth = null; render(); } };
   if ($('#rAcc')) $('#rAcc').onchange = e => { S.rAcc = e.target.value; render(); };
+  if ($('#rGrp')) $('#rGrp').onchange = e => { S.rGrp = e.target.value; };
   if (t === 'charts') drawCharts();
 }
 function repBox(rep, extraTop = ''){
@@ -863,26 +881,39 @@ function repBox(rep, extraTop = ''){
    ${rep.foot ? `<tfoot>${rep.foot.map(r => `<tr>${r.map((v, j) => `<td class="${num.has(j) ? 'n' : ''}">${f(v)}</td>`).join('')}${rep.wa ? '<td></td>' : ''}</tr>`).join('')}</tfoot>` : ''}</table></div></div>`;
 }
 const inP = e => e.date >= S.rFrom && e.date <= S.rTo;
-function repLedger(per){
-  const all = accs(); if (!acc(S.rAcc) || acc(S.rAcc).deleted) S.rAcc = all[0]?.id;
-  const a = acc(S.rAcc);
-  const sel = `<select id="rAcc" style="margin-bottom:10px">${ALLT.map(t => { const l = accs([t]); return l.length ? `<optgroup label="${TL[t]}">${l.map(x => `<option value="${x.id}" ${x.id === S.rAcc ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
-  if (!a) return `<div class="card empty">No accounts yet.</div>`;
-  let bal = opn(a), ti = 0, to = 0; const rows = [];
-  for (const e of ents()) { if (e.acc !== a.id && e.target !== a.id) continue; if (e.date > S.rTo) break;
+function ledgerRep(a, from, to){
+  let bal = opn(a), ti = 0, to2 = 0; const rows = [];
+  for (const e of ents()) { if (e.acc !== a.id && e.target !== a.id) continue; if (e.date > to) break;
     const s = (dc(e).dr === a.id ? 1 : -1) * e.amount;
-    if (e.date < S.rFrom) { if (!CATS.includes(a.type)) bal += s; continue; }
+    if (e.date < from) { if (!CATS.includes(a.type)) bal += s; continue; }
     if (rows.length === 0) rows.push(['', 'Opening balance', '', '', '', '', drcrS(bal)]);
-    bal += s; s > 0 ? ti += s : to -= s;
+    bal += s; s > 0 ? ti += s : to2 -= s;
     rows.push([dmy(e.date), nm(e.acc === a.id ? e.target : e.acc), e.type, e.desc || '', s > 0 ? s : '', s < 0 ? -s : '', drcrS(bal)]); }
   if (!rows.length) rows.push(['', 'Opening balance', '', '', '', '', drcrS(bal)]);
-  return repBox({ title:`Ledger: ${a.name}`, period:per, file:`Ledger_${a.name}`, cols:['Date','Particulars','Type','Description','In (+)','Out (−)','Balance'], num:[4,5,6],
-    rows, foot:[['', 'Closing balance', '', '', ti, to, drcrS(bal)]] }, sel);
+  return { title:`Ledger: ${nmD(a)}`, period:`${dmy(from)} to ${dmy(to)}`, file:`Ledger_${a.name}`, sheet:a.name, cols:['Date','Particulars','Type','Description','In (+)','Out (−)','Balance'], num:[4,5,6],
+    rows, foot:[['', 'Closing balance', '', '', ti, to2, drcrS(bal)]], active: rows.length > 1 || r2(bal) !== 0 };
+}
+function allLedgers(){
+  const g = S.rGrp || '';
+  const l = accsH(g ? [g] : null).map(a => ledgerRep(a, S.rFrom, S.rTo)).filter(r => r.active);
+  if (!l.length) toast('No ledger has entries in this period');
+  return l;
+}
+function repLedger(per){
+  const all = accsH(); if (!acc(S.rAcc)) S.rAcc = accs()[0]?.id || all[0]?.id;
+  const a = acc(S.rAcc);
+  const sel = `<select id="rAcc" style="margin-bottom:10px">${ALLT.map(t => { const l = accsH([t]); return l.length ? `<optgroup label="${TL[t]}">${l.map(x => `<option value="${x.id}" ${x.id === S.rAcc ? 'selected' : ''}>${esc(nmD(x))}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
+  const allBar = `<div class="card"><h3><span>All ledgers in one file</span></h3><div class="btns">
+    <select id="rGrp" style="width:auto"><option value="">All accounts &amp; categories</option>${ALLT.map(t => `<option value="${t}" ${S.rGrp === t ? 'selected' : ''}>${TL[t]}</option>`).join('')}</select>
+    <button class="btn sm" data-act="allx">⬇ Excel (one sheet per ledger)</button><button class="btn sm" data-act="allp">⬇ PDF (all ledgers)</button></div>
+    <div class="small mut" style="margin-top:6px">Includes every ledger with an opening balance or entries in ${esc(per)}.</div></div>`;
+  if (!a) return allBar + `<div class="card empty">No accounts yet.</div>`;
+  return allBar + repBox(ledgerRep(a, S.rFrom, S.rTo), sel);
 }
 function repBalances(){
   const B = balances(S.rTo); let tdr = 0, tcr = 0; const rows = [];
-  for (const t of [...SRC, ...PARTY]) for (const a of accs([t])) { const b = r2(B.get(a.id) || 0); if (!b && !+a.opening) continue;
-    b >= 0 ? tdr += b : tcr -= b; rows.push([T1[t], a.name, b > 0 ? b : '', b < 0 ? -b : '']); }
+  for (const t of [...SRC, ...PARTY]) for (const a of accsH([t])) { const b = r2(B.get(a.id) || 0); if (!b && !+a.opening) continue;
+    b >= 0 ? tdr += b : tcr -= b; rows.push([T1[t], nmD(a), b > 0 ? b : '', b < 0 ? -b : '']); }
   return { title:'Account balances', period:'As on ' + dmy(S.rTo), file:'Balances', cols:['Group','Account','Debit (asset / receivable)','Credit (due / payable)'], num:[2,3],
     rows, foot:[['', 'Total', tdr, tcr], ['', 'Net worth (Debit − Credit)', r2(tdr - tcr), '']] };
 }
@@ -896,8 +927,8 @@ function repCategories(per){
 }
 function repOutstanding(){
   const B = balances(S.rTo); let tr = 0, tp = 0; const rows = [], wa = [];
-  for (const a of accs(PARTY)) { const b = r2(B.get(a.id) || 0); if (!b) continue; b > 0 ? tr += b : tp -= b;
-    rows.push([a.name, T1[a.type], b > 0 ? b : '', b < 0 ? -b : '', a.dueDate ? dmy(a.dueDate) + (daysTo(a.dueDate) < 0 ? ' (overdue)' : '') : '', a.phone || '']);
+  for (const a of accsH(PARTY)) { const b = r2(B.get(a.id) || 0); if (!b) continue; b > 0 ? tr += b : tp -= b;
+    rows.push([nmD(a), T1[a.type], b > 0 ? b : '', b < 0 ? -b : '', a.dueDate ? dmy(a.dueDate) + (daysTo(a.dueDate) < 0 ? ' (overdue)' : '') : '', a.phone || '']);
     let ph = (a.phone || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
     const msg = b > 0 ? `Dear ${a.name}, as per my records ₹${fmt(b)} is outstanding from you as on ${dmy(S.rTo)}. Kindly arrange payment. - ${S.profile.name}` : `Dear ${a.name}, as per my records ₹${fmt(-b)} is payable to you as on ${dmy(S.rTo)}. - ${S.profile.name}`;
     wa.push(`<a class="link small" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}">WhatsApp</a>`); }
@@ -945,25 +976,35 @@ async function drawCharts(){
 
 /* ---------- Export: PDF / Excel / Share ---------- */
 const hdr = () => `Munafa Manager - ${S.profile?.name || ''}`;
-async function exportRep(rep, kind, share){
+const exportRep = (rep, kind, share) => exportReps([rep], kind, share, rep.file);
+async function exportReps(reps, kind, share, file){
+  if (!reps.length) return;
   try {
-    let blob, name = rep.file.replace(/[^\w-]+/g, '_') + '_' + today();
+    let blob, name = String(file).replace(/[^\w-]+/g, '_') + '_' + today();
     if (kind === 'xlsx') {
       await loadScript(LIB.xlsx);
-      const aoa = [[hdr()], [rep.title], [rep.period || ''], [], rep.cols, ...rep.rows, ...(rep.foot || [])];
-      const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = rep.cols.map((c, i) => ({ wch: i === 0 ? 14 : 20 }));
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Report');
+      const wb = XLSX.utils.book_new(), used = new Set();
+      reps.forEach(rep => {
+        const aoa = [[hdr()], [rep.title], [rep.period || ''], [], rep.cols, ...rep.rows, ...(rep.foot || [])];
+        const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = rep.cols.map((c, i) => ({ wch: i === 0 ? 14 : 20 }));
+        let sn = String(reps.length > 1 ? (rep.sheet || rep.title) : 'Report').replace(/[\\\/?*\[\]:]/g, '-').slice(0, 28) || 'Sheet', k = sn, n = 2;
+        while (used.has(k.toLowerCase())) k = sn.slice(0, 25) + ' ' + n++;
+        used.add(k.toLowerCase()); XLSX.utils.book_append_sheet(wb, ws, k);
+      });
       blob = new Blob([XLSX.write(wb, { bookType:'xlsx', type:'array' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); name += '.xlsx';
     } else {
       await loadScript(LIB.jspdf); await loadScript(LIB.at);
-      const { jsPDF } = window.jspdf; const d = new jsPDF({ orientation: rep.cols.length > 5 ? 'landscape' : 'portrait', unit:'pt', format:'a4' });
+      const { jsPDF } = window.jspdf; const orient = reps[0].cols.length > 5 ? 'landscape' : 'portrait';
+      const d = new jsPDF({ orientation: orient, unit:'pt', format:'a4' });
       const clean = v => (typeof v === 'number' ? fmt(v) : String(v ?? '')).replace(/₹/g, 'Rs.').replace(/[−–—]/g, '-');
+      reps.forEach((rep, ri) => { if (ri) d.addPage('a4', orient);
       d.setFontSize(14); d.text(hdr(), 40, 40); d.setFontSize(11); d.text(clean(rep.title), 40, 58);
       d.setFontSize(9); d.setTextColor(100); d.text(`${rep.period || ''}   |   Generated ${dmy(today())} ${nowT()}   |   Amounts in Rs.`, 40, 72); d.setTextColor(0);
       const o = { startY:84, head:[rep.cols.map(clean)], body:rep.rows.map(r => r.map(clean)), foot:(rep.foot || []).map(r => r.map(clean)), showFoot:'lastPage',
         styles:{ fontSize:8, cellPadding:3 }, headStyles:{ fillColor:[15,118,110] }, footStyles:{ fillColor:[235,235,235], textColor:20, fontStyle:'bold' },
         columnStyles:Object.fromEntries((rep.num || []).map(i => [i, { halign:'right' }])) };
       if (window.autoTable) window.autoTable(d, o); else d.autoTable(o);
+      });
       blob = d.output('blob'); name += '.pdf';
     }
     deliver(blob, name, share);
@@ -988,7 +1029,7 @@ async function backup(kind){
 }
 
 /* ---------- Click actions (all screens) ---------- */
-$('#fab').onclick = () => openSheet(S.view === 'account' && [...SRC, ...PARTY].includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
+$('#fab').onclick = () => openSheet(S.view === 'account' && !acc(S.accId)?.deleted && [...SRC, ...PARTY].includes(acc(S.accId)?.type) ? { acc:S.accId } : {});
 $('#main').onclick = e => {
   const ea = e.target.closest('[data-acc]'); if (ea) { history.pushState({ a:1 }, ''); return go('account', ea.dataset.acc); }
   const ee = e.target.closest('[data-eid]'); if (ee) return openSheet({ id:ee.dataset.eid });
@@ -1008,10 +1049,16 @@ $('#main').onclick = e => {
     madd: () => accForm(null),
     mbulk: bulkForm,
     medit: () => accForm(acc(id)),
-    mdel: () => { const n = ents().filter(x => x.acc === id || x.target === id).length;
-      if (n) return toast(`Used in ${n} entries – cannot delete. Rename it instead.`);
-      modal(`<h2>Delete "${esc(nm(id))}"?</h2><div class="btns"><button class="btn red" data-m="d">Delete</button><button class="btn sec" data-m="close">Cancel</button></div>`,
-        { d: () => { put('accounts', id, { deleted:true }); closeModal(); toast('Deleted'); } }); },
+    mdel: () => { const n = ents().filter(x => x.acc === id || x.target === id).length, b = r2(balances().get(id) || 0);
+      modal(`<h2>Delete "${esc(nm(id))}"?</h2><p>It will be hidden from lists and new entries. <b>Its ${n} past entries stay in all reports and history</b>, so old figures do not change. You can restore it anytime from Masters.</p>
+        ${b && !CATS.includes(acc(id)?.type) ? `<p style="color:var(--red)">⚠ Current balance ${balTxt(acc(id), b).t} will still count in reports.</p>` : ''}
+        <div class="btns"><button class="btn red" data-m="d">Delete</button><button class="btn sec" data-m="close">Cancel</button></div>`,
+        { d: () => { put('accounts', id, { deleted:true, deletedAt:Date.now() }); closeModal(); toast('Deleted – history kept'); if (S.view === 'account') go('home'); } }); },
+    mrestore: () => { put('accounts', id, { deleted:false }); toast('Restored ✓'); },
+    pstmt: () => { const a = acc(S.accId), [f, t] = fyRangeC(fyY(today())); exportReps([ledgerRep(a, f, t)], 'pdf', true, `Statement_${a.name}`); },
+    premind: () => partyReminder(acc(S.accId)),
+    allx: () => exportReps(allLedgers(), 'xlsx', false, 'All_ledgers'),
+    allp: () => exportReps(allLedgers(), 'pdf', false, 'All_ledgers'),
     sname: () => { const n = $('#stN').value.trim(); if (!n) return toast('Enter name'); S.profile.name = n; setDoc(profRef(), { name:n }, { merge:true }).catch(er => toast(er.message)); toast('Name saved ✓'); },
     cpin: pinForm, lock: lockScreen, signout: () => doSignOut(),
     bkx: () => backup('xlsx'), bkj: () => backup('json'),

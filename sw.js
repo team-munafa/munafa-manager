@@ -1,6 +1,6 @@
 /* Munafa Manager – Service Worker (offline support)
    EDIT: when you upload a new index.html, change v1 → v2, v3 ... so phones get the update */
-const CACHE = 'munafa-v7';
+const CACHE = 'munafa-v8';
 
 const CORE = [
   './',
